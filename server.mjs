@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { createGeminiModel } from './gemini.mjs';
+import { inspectInput, inspectAnswer } from './policy.mjs';
 
 const assets = new Map([
   ['/', ['index.html', 'text/html']],
@@ -48,7 +49,17 @@ export function createApp({ model = demoModel, mode = 'mock' } = {}) {
         if (typeof body?.message !== 'string' || !body.message.trim()) {
           return json(400, { error: { code: 'INVALID_MESSAGE', message: '질문을 입력해 주세요.' } });
         }
-        return json(200, { answer: await model(body.message) });
+        const inputIssue = inspectInput(body.message, FAQ);
+        if (inputIssue) return json(422, {
+          error: { code: inputIssue, message: '공개 FAQ 항목만 지원합니다. 시간 또는 장소를 입력해 주세요.' },
+        });
+        const topic = body.message.trim();
+        const answer = await model(topic);
+        const outputIssue = inspectAnswer(answer, FAQ[topic]);
+        if (outputIssue) return json(502, {
+          error: { code: outputIssue, message: '확인되지 않은 답변이라 표시하지 않았습니다.' },
+        });
+        return json(200, { answer });
       }
       if (req.method === 'GET' && assets.has(req.url)) {
         const [file, type] = assets.get(req.url);

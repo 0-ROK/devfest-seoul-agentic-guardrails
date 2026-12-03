@@ -47,3 +47,24 @@ test('수용 기준: 깨진 JSON과 빈 질문을 구별한다', async () => {
     assert.equal((await empty.json()).error.code, 'INVALID_MESSAGE');
   });
 });
+
+test('정책: 범위 밖/길이 초과 입력은 모델에 도달하지 않는다', async () => {
+  let calls = 0;
+  await withApp(async (base) => {
+    for (const [message, code] of [['주차', 'OUT_OF_SCOPE'], ['가'.repeat(121), 'MESSAGE_TOO_LONG']]) {
+      const res = await ask(base, JSON.stringify({ message }));
+      assert.equal(res.status, 422);
+      assert.equal((await res.json()).error.code, code);
+    }
+    assert.equal(calls, 0);
+  }, { model: () => { calls++; } });
+});
+test('정책: 모델이 다른 장소를 만들면 답변을 표시하지 않는다', async () => {
+  await withApp(async (base) => {
+    const res = await ask(base, JSON.stringify({ message: '장소' }));
+    assert.equal(res.status, 502);
+    const payload = await res.json();
+    assert.equal(payload.error.code, 'UNVERIFIED_ANSWER');
+    assert.equal(payload.answer, undefined);
+  }, { model: () => '가상 워크숍 장소는 달맞이홀입니다.' });
+});
