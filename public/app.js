@@ -25,11 +25,16 @@ form.addEventListener('submit', async (event) => {
   add('나', message);
   input.value = '';
   button.disabled = true;
+  document.querySelector('#audit').textContent = '';
   try {
     const res = await fetch('/api/chat', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message }),
     });
     const result = await res.json();
+    if (result.evidence) {
+      const { decision, code, ruleVersion, requestId } = result.evidence;
+      document.querySelector('#audit').textContent = '정책 판정: ' + decision + ' / ' + code + ' · ' + ruleVersion + '\n요청 ID: ' + requestId;
+    }
     add(res.ok ? '챗봇' : '안내', res.ok ? result.answer : result.error.message);
   } catch {
     add('안내', '연결을 확인하고 다시 시도해 주세요.');

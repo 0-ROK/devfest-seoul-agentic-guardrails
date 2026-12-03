@@ -68,3 +68,20 @@ test('정책: 모델이 다른 장소를 만들면 답변을 표시하지 않는
     assert.equal(payload.answer, undefined);
   }, { model: () => '가상 워크숍 장소는 달맞이홀입니다.' });
 });
+
+test('증거: 허용/차단은 기록하지만 대화 원문을 기록하지 않는다', async () => {
+  const events = [];
+  await withApp(async (base) => {
+    const safe = await ask(base, JSON.stringify({ message: '시간' }));
+    const allowed = (await safe.json()).evidence;
+    const denied = await ask(base, JSON.stringify({ message: '이것은 가상의 원문입니다' }));
+    const blocked = (await denied.json()).evidence;
+    assert.deepEqual(events, [allowed, blocked]);
+    assert.notEqual(allowed.requestId, blocked.requestId);
+    assert.equal(allowed.decision, 'allowed');
+    assert.equal(blocked.decision, 'blocked');
+    assert.equal(blocked.ruleVersion, 'faq-v1');
+    assert.deepEqual(Object.keys(blocked).sort(), ['code', 'decision', 'requestId', 'ruleVersion']);
+    assert.doesNotMatch(JSON.stringify(events), /가상의 원문|오후 2시/);
+  }, { observe: (event) => events.push(event) });
+});
