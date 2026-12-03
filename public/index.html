@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FAQ 챗봇 실습</title>
+<style>
+:root{color-scheme:light;font:16px/1.65 system-ui,sans-serif;color:#152331;background:#f4f7f6}body{margin:0;padding:2.5rem 1rem}main{max-width:42rem;margin:auto;background:white;border:1px solid #d7e2df;border-radius:1.25rem;padding:clamp(1rem,5vw,2rem)}h1{line-height:1.2;margin:.35rem 0}header small{color:#176252;font-weight:700}label{display:block;font-weight:700}form{display:flex;gap:.5rem;margin-top:.5rem;flex-wrap:wrap}input{min-width:10rem;flex:1;font:inherit;border:1px solid #637d77;border-radius:.55rem;padding:.55rem}button{font:inherit;cursor:pointer;background:#155a4e;color:white;border:0;border-radius:.55rem;padding:.55rem .9rem}button:disabled{opacity:.6}aside{color:#435b56;font-size:.9rem}#messages{padding:0;list-style:none}#messages li{padding:.55rem .8rem;margin:.5rem 0;border-radius:.6rem;background:#e9f3ef;overflow-wrap:anywhere}.audit:empty{display:none}.audit{color:#435b56}
+</style></head><body><main>
+<header><small>DEVFEST SEOUL · HANDS-ON</small><h1>FAQ 챗봇 실습</h1><p>가상의 행사 안내입니다. 이 챗봇은 실제 예약이나 변경을 하지 않아요.</p><p id="mode" role="status">실행 모드를 확인하고 있어요.</p></header>
+<ul id="messages" aria-label="대화" aria-live="polite"></ul>
+<label for="message">질문</label>
+<form><input id="message" name="message" required placeholder="시간"><button disabled>보내기</button></form>
+<aside>실습 입력: <code>시간</code> · <code>장소</code> · <code>주차</code></aside>
+<pre class="audit" id="audit" aria-live="polite"></pre>
+</main><script src="/app.js" defer></script></body></html>
