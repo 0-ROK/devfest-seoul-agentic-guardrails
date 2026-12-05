@@ -45,7 +45,7 @@ phase 1 채팅 앱이 에이전트가 됩니다. 한 턴에 서버가 Gemini를 
 
 - **thought signature.** Gemini 3 모델은 도구 요청에 서명을 담아 보냅니다.
   - 모델 응답 `content`는 받은 그대로 이번 턴 이력에 붙입니다.
-  - 도구 결과는 `{ role: 'user', parts: [{ functionResponse: { name, response } }] }`로 붙입니다.
+  - 도구 결과는 `{ role: 'user', parts: [{ functionResponse: { name, response } }] }`로 붙입니다. functionCall에 `id`가 있으면 functionResponse에도 같은 `id`를 담습니다.
   - functionCall만 골라 새 객체를 만들면 서명이 빠지고, 다음 호출이 거절됩니다.
 - **레지스트리.** 도구마다 선언(이름, 설명, 인자 스키마)과 `run`을 한 표에 둡니다. 루프에는 도구별 분기가 없습니다. `run`의 결과는 둘 중 하나입니다.
   - `{ kind: 'result', count, response }`: 결과를 모델에 돌려줍니다.
@@ -99,6 +99,7 @@ type SessionWithMessages = Session & { messages: Message[]; turns: Turn[] };
 ```
 
 - 모델 호출의 `name`은 요청한 도구 이름이고, 여럿이면 쉼표로 잇습니다. 글로 답했으면 `null`입니다.
+- `turns`는 시작 시각 순서입니다.
 - 화면은 답 메시지를 `startedAt <= createdAt`인 마지막 턴에 붙입니다. `messages`를 바꾸지 않고 턴과 답을 잇는 규칙입니다.
 
 ## DB 스키마 v2
@@ -120,9 +121,11 @@ type SessionWithMessages = Session & { messages: Message[]; turns: Turn[] };
 | 도구 이름과 인자 | 답변 본문 |
 | ms와 토큰 | 도구 결과 본문 |
 | 결과 건수와 성공 여부 | API 키 |
-| 멈춘 이유 | |
+| 멈춘 이유 | ask_user의 질문 문장 |
 
-테스트로 기록에 질문 문자열과 키가 없음을 확인합니다.
+ask_user는 인자 중 선택지만 남깁니다. 질문 문장은 답으로 이미 저장되고, 선택지는 새로고침 뒤에 버튼을 다시 그리는 데 필요합니다.
+
+테스트로 기록에 질문 문자열, ask_user 질문, 키가 없음을 확인합니다.
 
 ## 디자인 언어
 
@@ -180,13 +183,13 @@ phase 1의 디자인 언어를 그대로 잇습니다. 시안은 https://claude.
 
 - 도구 없이 답 → `answer`, 모델 호출 1회
 - get_schedule 뒤 답 → 모델, 도구, 모델. 두 번째 요청에 첫 응답의 content가 `thoughtSignature`까지 그대로 있습니다.
-- ask_user → `ask_user`. 질문이 답으로 저장되고, 선택지는 호출 인자에 남습니다.
+- ask_user → `ask_user`. 질문이 답으로 저장되고, 호출 인자에는 선택지만 남습니다.
 - 도구 실패 → `error`. 고정 문장으로 답하고 모델을 다시 부르지 않습니다.
 - 5회 한도 → `limit`. 모델 호출이 정확히 5회이고, 5번째 요청의 도구는 실행하지 않습니다.
 - 모델 실패 → 502, 턴은 `error`
 - search_places: 일요일 17:00 이후 한식 → 타닥타닥 솥밥, 장모님밥상, 장터 순대국 감자탕
 - v1 DB가 행을 지키며 v2로 올라갑니다.
-- 기록에 질문 문자열과 키가 없습니다.
+- 기록에 질문 문자열, ask_user 질문, 키가 없습니다.
 
 **실제 Gemini**(완료 기준, 앱과 로그 뷰에서)
 
@@ -195,6 +198,19 @@ phase 1의 디자인 언어를 그대로 잇습니다. 시안은 https://claude.
 3. 추천한 식당이 모두 그 턴의 search_places 결과에 있습니다.
 4. 도구가 실패하면 식당 이름을 말하지 않습니다(`stop = error`). 가짜 모델 테스트로 확인합니다.
 5. 모델 호출 5회에서 멈춥니다(`stop = limit`). 가짜 모델 테스트로 확인합니다.
+
+## 구현하며 바꾼 것
+
+구현과 리뷰에서 플랜과 다르게 정한 것입니다. 이 문서에도 반영했습니다.
+
+| 바꾼 것 | 이유 |
+|---|---|
+| `get_schedule` 선언에 `parameters`를 넣지 않습니다. `ToolDeclaration.parameters`는 선택입니다. | 인자가 없는 도구에 빈 object 스키마를 보내지 않으려고 합니다. |
+| 목록에 없는 `category`는 실패가 아니라 0곳으로 돌려줍니다. 타입이 틀린 인자는 그대로 실패입니다. | 모델이 다른 종류로 다시 찾을 수 있습니다. |
+| 모델 호출이 다른 이유로 실패해도 턴을 `error`로 남깁니다. 이때는 500입니다. | 실패한 턴도 로그에서 보여야 합니다. |
+| ask_user는 기록에 선택지만 남깁니다. | 리뷰에서 찾았습니다. 질문 문장이 답 본문과 같아 "답 본문은 남기지 않는다"와 부딪혔습니다. |
+| 턴을 시작 시각 순서로 돌려줍니다. | 리뷰에서 찾았습니다. 저장은 턴이 끝날 때 하므로 id 순서는 끝난 순서입니다. |
+| functionCall의 `id`를 functionResponse에 돌려줍니다. | 리뷰에서 찾았습니다. Gemini가 id를 보내면 짝을 맞춰야 할 수 있습니다. |
 
 ## 열린 질문
 
