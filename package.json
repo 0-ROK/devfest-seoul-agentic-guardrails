@@ -1,0 +1,23 @@
+{
+  "name": "devfest-seoul-chatbot",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "npm run build && node --env-file-if-exists=.env dist/server/server.js",
+    "build": "vite build --outDir dist/client --emptyOutDir && tsc -p tsconfig.server.json",
+    "test": "npm run build && node --test test/",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "5.9",
+    "vite": "^6.4.6"
+  }
+}
