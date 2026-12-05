@@ -1,0 +1,25 @@
+{
+  "status": "가안: 공개된 행사 정보만 담았습니다. 세션별 시간표는 공개되면 채웁니다.",
+  "source": "https://event-us.kr/gdgseoul/event/140782",
+  "collectedAt": "2026-12-03",
+  "event": {
+    "name": "DevFest Seoul 2026",
+    "host": "GDG Seoul",
+    "date": "2026-12-06",
+    "dayOfWeek": "sun",
+    "timezone": "Asia/Seoul",
+    "start": "13:00",
+    "end": "17:00",
+    "venue": {
+      "name": "한국과학기술회관",
+      "address": "서울 강남구 테헤란로7길 22",
+      "transit": "2호선 역삼역 인근, 대중교통 이용 권장",
+      "lat": 37.50076,
+      "lng": 127.03077
+    }
+  },
+  "program": [
+    { "start": "13:00", "end": null, "title": "세션", "tracks": ["Developer", "Builder", "Hands-on"], "note": "트랙별 세부 시간표는 아직 공개되지 않았습니다." },
+    { "start": null, "end": "17:00", "title": "네트워킹", "tracks": [], "note": "세션이 끝난 뒤 연사, 참가자와 자유롭게 이야기하는 시간입니다. 시작 시각은 공개되지 않았습니다." }
+  ]
+}

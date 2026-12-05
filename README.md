@@ -1,0 +1,32 @@
+# DevFest Seoul 안내 챗봇
+
+DevFest Seoul 2026 핸즈온 「주도권을 지키는 에이전틱 코딩」의 실습 앱입니다. 채팅 앱 하나를 세 단계로 키웁니다.
+
+| 브랜치 | 들어 있는 것 | 요구사항 |
+|---|---|---|
+| `step-1` | 채팅 앱. 한 턴에 LLM 1회 | [docs/stages/01-chat.md](docs/stages/01-chat.md) |
+| `step-2` | 도구를 부르는 에이전트와 로그 뷰 | `docs/stages/02-agent.md` |
+| `step-3` | 벤치마크 러너와 케이스 12개 | `docs/stages/03-bench.md` |
+
+## 실행
+
+Node 22.13 이상이 필요합니다.
+
+```bash
+npm install
+cp .env.example .env
+npm start
+```
+
+`.env`의 `GEMINI_API_KEY=` 뒤에 Google AI Studio에서 받은 키를 붙입니다. 키가 없으면 서버가 켜지지 않습니다. `npm start`는 빌드한 뒤 서버를 켜고, 터미널에 `gemini-3.5-flash-lite로 실행합니다: http://localhost:3000`을 출력합니다. 브라우저에서 이 주소를 엽니다.
+
+![step-1 실행 화면: Gemini가 행사 종료 시각을 지어내 답한 대화](docs/screenshots/step-1-chat.png)
+
+## 확인
+
+```bash
+npm run typecheck
+npm test
+```
+
+테스트는 네트워크를 쓰지 않습니다.
