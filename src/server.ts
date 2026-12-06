@@ -2,11 +2,11 @@ import { createServer, type IncomingMessage } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { sendMessage } from './chat.js';
-import { ModelUnavailableError, parseSessionId, type ChatModel, type ChatStore } from './domain.js';
+import { ModelUnavailableError, parseSessionId, type AgentModel, type ChatStore } from './domain.js';
 import { createGeminiModel } from './gemini.js';
 import { createSqliteStore } from './store/sqlite.js';
 
-type AppOptions = { store: ChatStore; model: ChatModel };
+type AppOptions = { store: ChatStore; model: AgentModel };
 
 const ERRORS = {
   INVALID_ORIGIN: { status: 403, message: '이 페이지에서 질문을 보내 주세요.' },
@@ -48,7 +48,7 @@ function messageOf(body: unknown): string | null {
   return typeof message === 'string' && message.trim() ? message.trim() : null;
 }
 
-export function modelFromEnv(env: NodeJS.ProcessEnv = process.env): ChatModel {
+export function modelFromEnv(env: NodeJS.ProcessEnv = process.env): AgentModel {
   const apiKey = env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error('GEMINI_KEY_REQUIRED');
   return createGeminiModel({ apiKey, model: env.GEMINI_MODEL?.trim() || undefined });
@@ -67,7 +67,7 @@ export function createApp({ store, model }: AppOptions) {
       if (req.method === 'POST' && url === '/api/sessions') {
         const request = await readJson(req);
         if ('error' in request) return fail(request.error);
-        return json(201, { session: { ...store.createSession(), messages: [] } });
+        return json(201, { session: { ...store.createSession(), messages: [], turns: [] } });
       }
       const sessionUrl = sessionRoute.exec(url);
       if (req.method === 'GET' && sessionUrl) {
@@ -112,7 +112,7 @@ function exitWith(message: string): never {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT ?? 3000);
-  let model: ChatModel;
+  let model: AgentModel;
   try {
     model = modelFromEnv();
   } catch (err) {

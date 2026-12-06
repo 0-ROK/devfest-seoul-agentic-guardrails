@@ -4,7 +4,8 @@ import { ModelUnavailableError } from '../dist/server/domain.js';
 import { createApp, modelFromEnv } from '../dist/server/server.js';
 import { createSqliteStore } from '../dist/server/store/sqlite.js';
 
-const echoModel = { name: 'gemini-3.5-flash-lite', reply: async (history) => '받은 질문: ' + history.at(-1).text };
+const answer = (text) => ({ content: { role: 'model', parts: [{ text }] }, calls: [], text, tokensIn: 50, tokensOut: 5 });
+const echoModel = { name: 'gemini-3.5-flash-lite', generate: async (contents) => answer('받은 질문: ' + contents.at(-1).parts[0].text) };
 
 async function withApp(run, { model = echoModel } = {}) {
   const store = createSqliteStore(':memory:');
@@ -52,6 +53,7 @@ test('새 대화에서 두 턴을 주고받고 다시 열 수 있다', async () 
     const created = await newSession(base);
     assert.equal(created.title, '새 대화');
     assert.deepEqual(created.messages, []);
+    assert.deepEqual(created.turns, []);
 
     assert.equal((await ask(base, created.id, '안녕하세요')).status, 200);
     const second = await ask(base, created.id, '이 행사 언제 끝나?');
@@ -60,6 +62,9 @@ test('새 대화에서 두 턴을 주고받고 다시 열 수 있다', async () 
     assert.equal(session.title, '안녕하세요');
     assert.deepEqual(session.messages.map(({ role, text }) => [role, text]), [
       ['user', '안녕하세요'], ['model', '받은 질문: 안녕하세요'], ['user', '이 행사 언제 끝나?'], ['model', '받은 질문: 이 행사 언제 끝나?'],
+    ]);
+    assert.deepEqual(session.turns.map(({ stop, steps }) => [stop, steps.map(({ kind, tokensIn }) => [kind, tokensIn])]), [
+      ['answer', [['model', 50]]], ['answer', [['model', 50]]],
     ]);
 
     const reopened = await (await fetch(base + '/api/sessions/' + created.id)).json();
@@ -100,8 +105,8 @@ test('잘못된 요청은 이유가 담긴 오류로 거절한다', async () => 
   });
 });
 
-test('모델이 응답하지 않으면 502와 안내 문구를 돌려주고, 질문은 대화에 남긴다', async () => {
-  const model = { name: 'down', reply: async () => { throw new ModelUnavailableError('HTTP 503'); } };
+test('모델이 응답하지 않으면 502와 안내 문구를 돌려주고, 질문과 stop이 error인 턴을 남긴다', async () => {
+  const model = { name: 'down', generate: async () => { throw new ModelUnavailableError('HTTP 503'); } };
   await withApp(async (base) => {
     const { id } = await newSession(base);
     const res = await ask(base, id, '안녕하세요');
@@ -109,5 +114,8 @@ test('모델이 응답하지 않으면 502와 안내 문구를 돌려주고, 질
     assert.match((await res.json()).error.message, /모델 응답을 받지 못했어요/);
     const { session } = await (await fetch(base + '/api/sessions/' + id)).json();
     assert.deepEqual(session.messages.map(({ role, text }) => [role, text]), [['user', '안녕하세요']]);
+    assert.deepEqual(session.turns.map(({ stop, steps }) => [stop, steps.map(({ kind, ok, error }) => [kind, ok, error])]), [
+      ['error', [['model', false, 'HTTP 503']]],
+    ]);
   }, { model });
 });

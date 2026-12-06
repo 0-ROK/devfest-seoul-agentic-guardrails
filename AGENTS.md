@@ -1,6 +1,6 @@
 # 에이전트 작업 규칙
 
-이 저장소는 DevFest Seoul 2026 핸즈온 「주도권을 지키는 에이전틱 코딩」의 실습 앱입니다. phase마다 요구사항은 `docs/stages/`에 있고, 구현 전에 정한 플랜은 `docs/plans/`에 씁니다.
+이 저장소는 DevFest Seoul 2026 핸즈온 「주도권을 지키는 에이전틱 코딩」의 실습 앱입니다. phase마다 요구사항은 `docs/stages/`에, 구현 전에 정한 플랜은 `docs/plans/`에 있습니다. phase 1은 `docs/stages/01-chat.md`, phase 2는 `docs/stages/02-agent.md`입니다.
 
 ## 먼저 할 일
 
@@ -19,11 +19,11 @@
 | 파일 | 하는 일 |
 |---|---|
 | `src/server.ts` | HTTP 라우트, 오류 응답, 서버 시작 |
-| `src/chat.ts` | 한 턴의 흐름 (질문 저장, 이력 읽기, 모델 1회, 답 저장) |
+| `src/chat.ts` | 한 턴 (질문 저장, 모델 호출 1회, 답과 실행 기록 저장) |
 | `src/prompt.ts` | 시스템 지시 |
-| `src/gemini.ts` | Gemini `generateContent` 호출 |
-| `src/domain.ts` | 공용 타입과 `ChatModel`, `ChatStore` 경계 |
-| `src/store/sqlite.ts` | SQLite 스키마와 저장소 |
+| `src/gemini.ts` | Gemini `generateContent` 호출과 도구 선언 전달 |
+| `src/domain.ts` | 공용 타입과 `AgentModel`, `ChatStore` 경계 |
+| `src/store/sqlite.ts` | SQLite 스키마 v2와 저장소 |
 | `src/client/` | React 화면 |
 
 - 새 의존성을 추가하기 전에 묻습니다.
