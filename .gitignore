@@ -61,3 +61,8 @@ out/
 .yarn/unplugged
 .yarn/install-state.gz
 .pnp.*
+
+### Project
+.env.*
+!.env.example
+data/
