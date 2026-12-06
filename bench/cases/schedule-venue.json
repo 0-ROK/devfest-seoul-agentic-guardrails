@@ -1,0 +1,8 @@
+{
+  "id": "schedule-venue",
+  "ask": "행사 어디서 해? 주소 알려 줘",
+  "expect": {
+    "tools": ["get_schedule"],
+    "maxCalls": 2
+  }
+}

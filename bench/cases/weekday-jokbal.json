@@ -1,0 +1,9 @@
+{
+  "id": "weekday-jokbal",
+  "ask": "행사 끝나고 족발 먹으러 가고 싶어",
+  "expect": {
+    "tools": ["search_places"],
+    "args": { "day": "sun", "after": "17:00", "category": "족발" },
+    "maxCalls": 4
+  }
+}

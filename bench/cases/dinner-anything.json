@@ -1,0 +1,9 @@
+{
+  "id": "dinner-anything",
+  "ask": "행사 끝나고 아무거나 먹을 수 있는 곳 알려 줘",
+  "expect": {
+    "tools": ["search_places"],
+    "args": { "day": "sun", "after": "17:00" },
+    "maxCalls": 4
+  }
+}

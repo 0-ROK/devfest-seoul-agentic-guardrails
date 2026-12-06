@@ -1,0 +1,8 @@
+{
+  "id": "ask-dinner",
+  "ask": "행사 끝나고 저녁 먹을 곳 추천해 줘",
+  "expect": {
+    "tools": ["ask_user"],
+    "maxCalls": 3
+  }
+}

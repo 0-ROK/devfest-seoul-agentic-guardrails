@@ -7,7 +7,9 @@
     "start": "npm run build && node --env-file-if-exists=.env dist/server/server.js",
     "build": "vite build --outDir dist/client --emptyOutDir && tsc -p tsconfig.server.json",
     "test": "npm run build && node --test test/",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "bench": "tsc -p tsconfig.server.json && node --env-file-if-exists=.env dist/server/bench/cli.js",
+    "bench:compare": "tsc -p tsconfig.server.json && node dist/server/bench/cli.js compare"
   },
   "dependencies": {
     "react": "^19.3.1",

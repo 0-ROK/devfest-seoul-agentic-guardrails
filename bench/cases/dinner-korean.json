@@ -1,0 +1,9 @@
+{
+  "id": "dinner-korean",
+  "ask": "행사 끝나고 한식 먹을 곳 추천해 줘",
+  "expect": {
+    "tools": ["search_places"],
+    "args": { "day": "sun", "after": "17:00", "category": "한식" },
+    "maxCalls": 4
+  }
+}

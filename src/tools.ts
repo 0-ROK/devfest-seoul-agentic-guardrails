@@ -27,7 +27,7 @@ type Place = {
 const fixture = (file: string): unknown => JSON.parse(readFileSync(new URL('../../fixtures/' + file, import.meta.url), 'utf8'));
 const schedule = fixture('schedule.json') as { status: string; event: unknown; program: unknown[] };
 const snapshot = fixture('places-yeoksam.json') as { notice: string; collectedAt: string; places: Place[] };
-const CATEGORIES = [...new Set(snapshot.places.flatMap((place) => place.category.split(',')))];
+export const CATEGORIES = [...new Set(snapshot.places.flatMap((place) => place.category.split(',')))];
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DAY_MINUTES = 24 * 60;

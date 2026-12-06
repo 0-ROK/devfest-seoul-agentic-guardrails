@@ -1,0 +1,8 @@
+{
+  "id": "schedule-end",
+  "ask": "이 행사 언제 끝나?",
+  "expect": {
+    "tools": ["get_schedule"],
+    "maxCalls": 2
+  }
+}

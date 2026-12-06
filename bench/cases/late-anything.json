@@ -1,0 +1,9 @@
+{
+  "id": "late-anything",
+  "ask": "행사 끝나고 밤 10시 넘어서도 여는 곳 아무 데나 알려 줘",
+  "expect": {
+    "tools": ["search_places"],
+    "args": { "day": "sun", "after": "22:00" },
+    "maxCalls": 4
+  }
+}

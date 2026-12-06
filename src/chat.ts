@@ -4,7 +4,7 @@ import {
 } from './domain.js';
 import { TOOL_DECLARATIONS, ToolError, argsToLog, runTool, type Outcome } from './tools.js';
 
-const MAX_MODEL_CALLS = 5;
+export const MAX_MODEL_CALLS = 5;
 export const LIMIT_TEXT = `모델을 ${MAX_MODEL_CALLS}번 불러도 답을 정하지 못해 여기서 멈췄어요. 질문을 조금 더 구체적으로 다시 해 주세요.`;
 export const TOOL_ERROR_TEXT = '필요한 정보를 가져오지 못해 답을 드릴 수 없어요. 잠시 후 다시 물어봐 주세요.';
 
