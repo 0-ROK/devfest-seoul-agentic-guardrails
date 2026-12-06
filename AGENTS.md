@@ -1,6 +1,6 @@
 # 에이전트 작업 규칙
 
-이 저장소는 DevFest Seoul 2026 핸즈온 「주도권을 지키는 에이전틱 코딩」의 실습 앱입니다. phase마다 요구사항은 `docs/stages/`에, 구현 전에 정한 플랜은 `docs/plans/`에 있습니다. phase 1은 `docs/stages/01-chat.md`, phase 2는 `docs/stages/02-agent.md`, phase 3 벤치마크는 `docs/stages/03-bench.md`입니다.
+이 저장소는 DevFest Seoul 2026 핸즈온 「주도권을 지키는 에이전틱 코딩」의 실습 앱입니다. phase마다 요구사항은 `docs/stages/`에, 구현 전에 정한 플랜은 `docs/plans/`에 있습니다. phase 1은 `docs/stages/01-chat.md`, phase 2는 `docs/stages/02-agent.md`, phase 3 벤치마크는 `docs/stages/03-bench.md`, phase 4 도구 검색은 `docs/stages/04-search.md`입니다.
 
 ## 먼저 할 일
 
