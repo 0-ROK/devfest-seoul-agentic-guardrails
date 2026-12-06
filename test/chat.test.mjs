@@ -6,6 +6,7 @@ import { ModelUnavailableError } from '../dist/server/domain.js';
 import { createSqliteStore } from '../dist/server/store/sqlite.js';
 
 const PLACE_NAMES = JSON.parse(readFileSync(new URL('../fixtures/places-yeoksam.json', import.meta.url), 'utf8')).places.map((place) => place.name);
+const PROGRAM_COUNT = JSON.parse(readFileSync(new URL('../fixtures/schedule.json', import.meta.url), 'utf8')).program.length;
 
 // 대본대로 답하는 가짜 모델. 대본의 항목은 { calls, text } 또는 던질 오류입니다.
 function scriptedModel(script) {
@@ -82,7 +83,7 @@ test('get_schedule을 부른 뒤 답하면 모델, 도구, 모델 순서로 남�
   const [turn] = after.turns;
   assert.equal(turn.stop, 'answer');
   assert.deepEqual(kinds(turn), ['model:get_schedule', 'tool:get_schedule', 'model']);
-  assert.deepEqual({ ...turn.steps[1], ms: 0 }, { kind: 'tool', name: 'get_schedule', args: {}, ms: 0, ok: true, count: 2, error: null });
+  assert.deepEqual({ ...turn.steps[1], ms: 0 }, { kind: 'tool', name: 'get_schedule', args: {}, ms: 0, ok: true, count: PROGRAM_COUNT, error: null });
   assert.deepEqual(rows(after).at(-1), ['model', '17:00에 끝납니다.']);
   store.close();
 });

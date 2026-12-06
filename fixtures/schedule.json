@@ -1,7 +1,7 @@
 {
-  "status": "가안: 공개된 행사 정보만 담았습니다. 세션별 시간표는 공개되면 채웁니다.",
-  "source": "https://event-us.kr/gdgseoul/event/140782",
-  "collectedAt": "2026-12-03",
+  "status": "공개된 아젠다(2026-12-06 기준)를 옮겼습니다. 세션 시간과 제목은 사정에 따라 바뀔 수 있습니다.",
+  "source": "DevFest Seoul 2026 아젠다 이미지 (행사 공지)",
+  "collectedAt": "2026-12-06",
   "event": {
     "name": "DevFest Seoul 2026",
     "host": "GDG Seoul",
@@ -19,7 +19,22 @@
     }
   },
   "program": [
-    { "start": "13:00", "end": null, "title": "세션", "tracks": ["Developer", "Builder", "Hands-on"], "note": "트랙별 세부 시간표는 아직 공개되지 않았습니다." },
-    { "start": null, "end": "17:00", "title": "네트워킹", "tracks": [], "note": "세션이 끝난 뒤 연사, 참가자와 자유롭게 이야기하는 시간입니다. 시작 시각은 공개되지 않았습니다." }
+    {"start": "13:00", "end": null, "title": "오프닝", "tracks": ["Developer", "Builder", "Hands-on 1", "Hands-on 2"]},
+    {"start": "13:05", "end": "13:35", "title": "자연어처리 레드오션의 시기에 들어오는 히치하이커를 위한 안내서", "tracks": ["Developer"], "speaker": "송영숙 (래블업 · 연구원)"},
+    {"start": "13:35", "end": "14:05", "title": "최신 AI 모델, 차별화된 경량 버전을 누구보다 빠르게 배포하기", "tracks": ["Developer"], "speaker": "박한철 (Nota AI · Tech Lead)"},
+    {"start": "14:05", "end": "14:35", "title": "영문학도였던 내가 시대가 필요로 하는 엔지니어로 거듭나기", "tracks": ["Developer"], "speaker": "김승태 (업스테이지 · AI DevOps)"},
+    {"start": "15:00", "end": "15:30", "title": "AI 시대 백오피스는 어떻게 바뀔까", "tracks": ["Developer"], "speaker": "신수형 (채널코퍼레이션 · FDE)"},
+    {"start": "15:30", "end": "16:00", "title": "에이전트가 뭐길래 이렇게 난리야? 에이전트의 특이점", "tracks": ["Developer"], "speaker": "이재규 (서울과기대 겸임교수 · 아우로랩스 리드)"},
+    {"start": "13:05", "end": "13:35", "title": "AI Loop으로 오픈소스 레포 운영하고 스타 80K 받기", "tracks": ["Builder"], "speaker": "허예찬 (Gajae Code · Maintainer)"},
+    {"start": "13:35", "end": "14:05", "title": "아무것도 하지 않아도 되는 공간을 만들었더니: 온라인 절 '산사' 이야기", "tracks": ["Builder"], "speaker": "박진원 ('산사' 기획자)"},
+    {"start": "14:05", "end": "14:35", "title": "개발자 한 명이 팀처럼 일하는 법", "tracks": ["Builder"], "speaker": "이재상 (채널코퍼레이션 · SWE)"},
+    {"start": "15:00", "end": "15:30", "title": "Agent 시대에 RAG는 어디에 있는가? AutoRAG Agent", "tracks": ["Builder"], "speaker": "김동규 (주식회사 마커)"},
+    {"start": "15:30", "end": "16:00", "title": "AI 시대의 해자: 모든 것이 복제될 때 남는 것", "tracks": ["Builder"], "speaker": "choi.openai (GenexisAI · OpenAI Codex Ambassador)"},
+    {"start": "14:35", "end": "15:00", "title": "쉬는 시간", "tracks": ["Developer", "Builder"]},
+    {"start": "13:20", "end": "14:50", "title": "꼬리까지 꽉 찬 Agent Memory: Google ADK × MongoDB Atlas로 붕어빵 에이전트 굽기", "tracks": ["Hands-on 1"], "speaker": "정보현 (MongoDB)", "note": "90분, 선착순 40명. 세션 시작 20분 전에 행사 페이지에서 신청이 열립니다."},
+    {"start": "15:10", "end": "16:40", "title": "주도권을 지키는 AI 에이전틱 코딩", "tracks": ["Hands-on 1"], "speaker": "조영록 (Pievery AI)", "note": "90분, 선착순 40명. 세션 시작 20분 전에 행사 페이지에서 신청이 열립니다."},
+    {"start": "13:20", "end": "14:50", "title": "모든 파일 읽고 쓰는 Agent에게 안전한 Google Colab 집 지어주기", "tracks": ["Hands-on 2"], "speaker": "이준범", "note": "90분, 선착순 40명. 세션 시작 20분 전에 행사 페이지에서 신청이 열립니다."},
+    {"start": "16:00", "end": "17:00", "title": "네트워킹", "tracks": [], "note": "연사, 참가자와 자유롭게 이야기하는 시간입니다."},
+    {"start": null, "end": null, "title": "커리어 커피챗", "tracks": [], "note": "약 20분. 현업 실무자와 1:1 또는 소규모로 만납니다. 일반 참가권(커리어 커피챗 포함) 구매자 대상, 사전 설문으로 매칭하며 신청 인원에 따라 일찍 마감될 수 있습니다. 시각은 아젠다에 없습니다."}
   ]
 }
