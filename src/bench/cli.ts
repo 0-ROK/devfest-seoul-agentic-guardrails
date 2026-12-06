@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { modelFromEnv } from '../server.js';
 import type { AgentModel } from '../domain.js';
 import { CaseError, loadCases } from './cases.js';
+import { expectedTools } from './grade.js';
 import { compareHtml } from './html.js';
 import { ANSI, PLAIN, ResultError, formatCompare, formatProgress, formatReport, parseResult } from './report.js';
 import { FREE_TIER_RPM, RUNS_PER_CASE, runBench } from './run.js';
@@ -39,10 +40,12 @@ function compare(files: string[]) {
   }
   if (picked.length !== 2) exitWith('결과 파일을 두 개 주세요. 예: npm run bench:compare -- bench/results/a.json bench/results/b.json');
   const [before, after] = [readResult(picked[0]), readResult(picked[1])];
-  console.log(formatCompare(before, after, paint));
+  // 찾은 라운드는 저장한 기록과 지금 케이스 정의로 셉니다. 그래서 도구 검색 전의 결과와도 비교할 수 있습니다.
+  const expected = expectedTools(loadCases(casesDir));
+  console.log(formatCompare(before, after, expected, paint));
   // 그림은 개선 후 결과 옆에 씁니다. 기본으로는 bench/results/compare.html입니다.
   const page = new URL('compare.html', new URL(picked[1], root));
-  writeFileSync(page, compareHtml(before, after));
+  writeFileSync(page, compareHtml(before, after, expected));
   const shown = relative(fileURLToPath(root), fileURLToPath(page));
   console.log(`\n그림: ${shown.startsWith('..') ? fileURLToPath(page) : shown} (브라우저로 엽니다)`);
 }
@@ -86,7 +89,7 @@ async function bench(argv: string[]) {
     saved = `bench/results/${result.startedAt.replace(/[:.]/g, '-')}.json`;
     writeFileSync(new URL(saved, root), JSON.stringify(result, null, 2) + '\n');
   }
-  console.log('\n' + formatReport(result, saved, paint));
+  console.log('\n' + formatReport(result, saved, expectedTools(cases), paint));
 }
 
 const [command, ...rest] = process.argv.slice(2);

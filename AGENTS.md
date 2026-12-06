@@ -19,8 +19,8 @@
 | 파일 | 하는 일 |
 |---|---|
 | `src/server.ts` | HTTP 라우트, 오류 응답, 서버 시작 |
-| `src/chat.ts` | 한 턴의 루프 (질문 저장, 모델을 최대 5번 부르며 요청한 도구 실행, 답과 실행 기록 저장) |
-| `src/tools.ts` | 도구 레지스트리 (`get_schedule`, `search_places`, `ask_user`의 설명, 인자, 실행) |
+| `src/chat.ts` | 한 턴의 루프 (질문 저장, 모델을 최대 5번 부르며 요청한 도구 실행, 찾은 도구만 싣기, 답과 실행 기록 저장) |
+| `src/tools.ts` | 도구 레지스트리 (`search_tools`, `ask_user`와 숨은 도구 다섯 개의 설명, 인자, 실행, 도구 검색) |
 | `src/prompt.ts` | 시스템 지시 |
 | `src/gemini.ts` | Gemini `generateContent` 호출과 도구 선언 전달 |
 | `src/domain.ts` | 공용 타입과 `AgentModel`, `ChatStore` 경계 |
@@ -28,7 +28,7 @@
 | `src/client/` | React 화면 |
 | `src/bench/cases.ts` | 벤치마크 케이스 형식과 `bench/cases/*.json` 읽기 |
 | `src/bench/run.ts` | 러너 (케이스마다 `sendMessage`로 한 턴, 3회 반복, 점수 집계) |
-| `src/bench/grade.ts` | 채점 규칙 다섯 가지 |
+| `src/bench/grade.ts` | 채점 규칙 다섯 가지와 찾은 라운드 |
 | `src/bench/report.ts` | 터미널 표, 결과 JSON 읽기, 비교 표 |
 | `src/bench/html.ts` | 비교 그림 `compare.html` |
 | `src/bench/cli.ts` | `npm run bench`, `npm run bench:compare` |

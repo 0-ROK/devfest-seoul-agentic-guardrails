@@ -128,6 +128,7 @@ test('실행 기록에는 질문과 답 본문, ask_user 질문, 도구 결과 �
   const ANSWER = '타닥타닥 솥밥 강남 역삼역점을 추천합니다.';
   const replies = [
     { functionCall: { name: 'ask_user', args: { question: ASKED, options: OPTIONS } }, thoughtSignature: 'c2ln' },
+    { functionCall: { name: 'search_tools', args: { query: '식당 찾기' } }, thoughtSignature: 'c2ln' },
     { functionCall: { name: 'search_places', args: { day: 'sun', after: '17:00', category: '한식' } }, thoughtSignature: 'c2ln' },
     { text: ANSWER },
   ];
@@ -145,7 +146,8 @@ test('실행 기록에는 질문과 답 본문, ask_user 질문, 도구 결과 �
     assert.equal(asked.messages.at(-1).text, ASKED);
     const after = await sendMessage({ store, model }, session.id, OPTIONS[0]);
     assert.deepEqual(after.turns.map((turn) => turn.stop), ['ask_user', 'answer']);
-    assert.equal(after.turns[1].steps[1].count, 3);
+    assert.equal(after.turns[1].steps[3].name, 'search_places');
+    assert.equal(after.turns[1].steps[3].count, 3);
     store.close();
 
     const db = new DatabaseSync(path);

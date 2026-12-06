@@ -1,5 +1,5 @@
-import { RULES, RULE_LABELS } from './grade.js';
-import { describeSteps } from './report.js';
+import { RULES, RULE_LABELS, type ExpectedTools } from './grade.js';
+import { ROUND_LABELS, caseRounds, describeSteps, inputTokens, roundChange, roundStats, roundText, roundsOf } from './report.js';
 import { summarize, type BenchResult, type RunResult, type Tally } from './run.js';
 
 type Side = { file: string; result: BenchResult };
@@ -77,7 +77,55 @@ footer { margin-top: 36px; font-size: 13px; color: var(--mute); }
 `;
 
 // bench:compare가 터미널 표와 함께 쓰는 그림입니다. 파일 하나에 CSS까지 넣고 스크립트는 쓰지 않습니다.
-export function compareHtml(before: Side, after: Side): string {
+// 찾은 라운드: 분포 막대, 케이스별 평균, 입력 토큰입니다.
+function roundSection(a: BenchResult, b: BenchResult, expected: ExpectedTools): string {
+  const [ra, rb] = [roundsOf(a, expected), roundsOf(b, expected)];
+  const [sa, sb] = [roundStats(ra.map(({ round }) => round)), roundStats(rb.map(({ round }) => round))];
+  const share = (stats: typeof sa, i: number): Tally => ({ pass: stats.counts[i], graded: stats.runs });
+  const spread = ROUND_LABELS.map((label, i) => `<tr><td>${label}</td>${bar(share(sa, i), 'before')}${bar(share(sb, i), 'after')}</tr>`).join('\n');
+
+  const ids = [...new Set([...a.cases, ...b.cases])].filter((id) => [...ra, ...rb].some((run) => run.case === id));
+  const caseRows = ids.map((id) => {
+    const [x, y] = [caseRounds(ra, id), caseRounds(rb, id)];
+    const tone = roundChange(x, y);
+    const mark = tone === 'up' ? '↑ 나아짐' : tone === 'down' ? '↓ 나빠짐' : '';
+    return `<tr><td class="id">${esc(id)}</td><td>${roundText(x.average)}</td><td>${roundText(y.average)}</td><td class="${tone}">${mark}</td></tr>`;
+  }).join('\n');
+
+  const [ta, tb] = [inputTokens(a), inputTokens(b)];
+  const tokens = (x: number | null) => (x === null ? '-' : String(Math.round(x)));
+  const tokenRow = (label: string, x: number | null, y: number | null) => {
+    const diff = x === null || y === null ? null : Math.round(y) - Math.round(x);
+    const change = diff === null ? '' : `${diff > 0 ? '+' : ''}${diff}`;
+    return `<tr><td>${label}</td><td>${tokens(x)}</td><td>${tokens(y)}</td><td class="mute">${change}</td></tr>`;
+  };
+
+  return `<section>
+<h2>찾은 라운드</h2>
+<p class="mute">기대한 도구를 모두 요청한 모델 호출이 그 턴의 몇 번째인지 셉니다. 적을수록 좋습니다. 기대 도구가 없는 케이스와 호출 실패는 뺍니다.</p>
+<div class="two">
+<div class="m">
+<table class="metrics">
+<tr><th>라운드</th><th>기준선</th><th>개선 후</th></tr>
+${spread}
+<tr><td>평균</td><td>${roundText(sa.average)}</td><td>${roundText(sb.average)}</td></tr>
+</table>
+<p class="mute">평균은 찾은 실행만 셉니다.</p>
+<table class="cost">
+<tr><th>입력 토큰 (평균)</th><th>기준선</th><th>개선 후</th><th>차이</th></tr>
+${tokenRow('모델 호출당', ta.perCall, tb.perCall)}
+${tokenRow('실행당', ta.perRun, tb.perRun)}
+</table>
+</div>
+<table class="grid g">
+<tr><th>케이스</th><th>기준선</th><th>개선 후</th><th></th></tr>
+${caseRows}
+</table>
+</div>
+</section>`;
+}
+
+export function compareHtml(before: Side, after: Side, expected: ExpectedTools): string {
   const [a, b] = [before.result, after.result];
   const [sa, sb] = [summarize(a.runs), summarize(b.runs)];
   const ids = [...new Set([...a.cases, ...b.cases])];
@@ -150,6 +198,8 @@ ${costRow('출력 토큰', ca.tokensOut, cb.tokensOut, 0)}
 </table>
 </section>
 </div>
+
+${roundSection(a, b, expected)}
 
 <footer>npm run bench:compare가 만든 파일입니다. 결과 파일에 질문 원문과 답 본문이 없어서 여기에도 없습니다. 채택할지 되돌릴지는 이 표를 보고 사람이 정합니다.</footer>
 </body>

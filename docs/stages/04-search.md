@@ -65,7 +65,7 @@ docs/plans/phase-4.md의 4-1과 4-2를 구현해 주세요. 플랜에 없는 것
   npm run bench -- dinner-korean schedule-end --runs 1
   ```
 
-- 전체 벤치마크와 비교: 끝까지 도는 데 10분쯤 걸려 행사 뒤에 돌립니다.
+- 전체 벤치마크와 비교: 끝까지 도는 데 약 7분 걸려 행사 뒤에 돌립니다.
 
   ```bash
   npm run bench

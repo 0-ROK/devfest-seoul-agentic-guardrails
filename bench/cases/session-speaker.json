@@ -1,0 +1,8 @@
+{
+  "id": "session-speaker",
+  "ask": "허예찬님 발표는 몇 시에 해?",
+  "expect": {
+    "tools": ["find_session"],
+    "maxCalls": 3
+  }
+}

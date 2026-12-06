@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import type { Step, Stop } from '../domain.js';
-import type { Case } from './cases.js';
+import type { Case, CaseId } from './cases.js';
 
-// 채점 입력. 마지막 턴의 기록과 답, 그 턴에 모델이 받은 search_places 결과의 식당 이름입니다.
+// 채점 입력. 마지막 턴의 기록과 답, 그 턴에 모델이 받은 search_places, get_place 결과의 식당 이름입니다.
 export type Trace = { stop: Stop; steps: Step[]; answer: string; searched: string[] };
 
 export const RULES = ['tools', 'args', 'grounded', 'calls', 'stop'] as const;
@@ -40,3 +40,20 @@ export function grade({ expect }: Case, trace: Trace): Grades {
     stop: trace.stop !== 'error' && trace.stop !== 'limit',
   };
 }
+
+// 찾은 라운드: 기대한 도구를 모두 요청한 모델 호출이 이번 턴의 몇 번째인지입니다. 하나라도 요청하지 않았으면 null입니다.
+// 채점 규칙이 아니라 비교용 숫자라서 RULES에 넣지 않고, 결과 파일에 저장하지 않고 보고할 때 셉니다.
+export function foundRound(tools: string[], steps: Step[]): number | null {
+  const requested = steps.flatMap((step) => (step.kind === 'model' ? [step.name?.split(',') ?? []] : []));
+  let round = 0;
+  for (const tool of tools) {
+    const at = requested.findIndex((names) => names.includes(tool));
+    if (at === -1) return null;
+    round = Math.max(round, at + 1);
+  }
+  return round;
+}
+
+// 케이스마다 기대하는 도구입니다. 옛 결과 파일도 지금 케이스 정의로 라운드를 셉니다.
+export type ExpectedTools = ReadonlyMap<CaseId, string[]>;
+export const expectedTools = (cases: Case[]): ExpectedTools => new Map(cases.map(({ id, expect }) => [id, expect.tools]));

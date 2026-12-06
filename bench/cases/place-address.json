@@ -1,0 +1,8 @@
+{
+  "id": "place-address",
+  "ask": "삼해수산 주소 알려 줘",
+  "expect": {
+    "tools": ["get_place"],
+    "maxCalls": 3
+  }
+}

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { CaseError, loadCases, parseCase } from '../dist/server/bench/cases.js';
-import { grade } from '../dist/server/bench/grade.js';
+import { expectedTools, foundRound, grade } from '../dist/server/bench/grade.js';
 import { compareHtml } from '../dist/server/bench/html.js';
 import { ResultError, formatCompare, formatReport, parseResult } from '../dist/server/bench/report.js';
 import { runBench, summarize } from '../dist/server/bench/run.js';
@@ -155,18 +155,31 @@ test('실패: error나 limit으로 멈추면 틀린다', () => {
 // --- 러너
 
 const SEARCH = { name: 'search_places', args: { day: 'sun', after: '17:00', category: '한식' } };
+// 숨은 도구는 search_tools로 먼저 찾아야 부를 수 있습니다.
+const FIND = (query) => ({ calls: [{ name: 'search_tools', args: { query } }] });
 
 test('러너는 앱의 루프로 돌고, 모델이 받은 검색 결과로 근거를 판정한다', async () => {
   const model = scriptedModel({
-    [korean.ask]: [{ calls: [SEARCH] }, { text: '타닥타닥 솥밥, 장모님밥상, 송화 본점을 추천해요.' }],
+    [korean.ask]: [FIND('식당 찾기'), { calls: [SEARCH] }, { text: '타닥타닥 솥밥, 장모님밥상, 송화 본점을 추천해요.' }],
   });
   const result = await runBench({ model, cases: [korean], runs: 1 });
   const [run] = result.runs;
   assert.equal(run.kind, 'graded');
   assert.equal(run.stop, 'answer');
-  assert.deepEqual(run.steps.map((step) => step.kind + ':' + step.name), ['model:search_places', 'tool:search_places', 'model:null']);
+  assert.deepEqual(run.steps.map((step) => step.kind + ':' + step.name), ['model:search_tools', 'tool:search_tools', 'model:search_places', 'tool:search_places', 'model:null']);
   assert.deepEqual(run.grades, { tools: true, args: true, grounded: false, calls: true, stop: true });
   assert.deepEqual(run.ungrounded, ['송화 본점']);
+});
+
+test('get_place 결과에 있는 식당도 근거로 본다', async () => {
+  const address = { id: 'place-address', ask: '삼해수산 주소 알려 줘', expect: { tools: ['get_place'], maxCalls: 3 } };
+  const model = scriptedModel({
+    [address.ask]: [FIND('식당 주소'), { calls: [{ name: 'get_place', args: { name: '삼해수산' } }] }, { text: '삼해수산 강남본점 주소를 알려 드려요.' }],
+  });
+  const { runs: [run] } = await runBench({ model, cases: [address], runs: 1 });
+  assert.equal(run.kind, 'graded');
+  assert.equal(run.grades.grounded, true);
+  assert.deepEqual(run.ungrounded, []);
 });
 
 test('rpm을 주면 실행이 바뀌어도 모델 호출 사이를 60초/rpm 이상 띄운다', async () => {
@@ -187,7 +200,7 @@ test('케이스마다 3번 돌리고 항목별 점수를 실행 수로 센다', 
     // 두 번째 실행만 토요일로 찾습니다.
     if (step === 0) dinnerRuns++;
     const args = dinnerRuns === 2 ? { ...SEARCH.args, day: 'sat' } : SEARCH.args;
-    return [{ calls: [{ name: 'search_places', args }] }, { text: '장모님밥상을 추천해요.' }];
+    return [FIND('식당 찾기'), { calls: [{ name: 'search_places', args }] }, { text: '장모님밥상을 추천해요.' }];
   });
   const result = await runBench({ model, cases: [korean, offscope] });
 
@@ -221,7 +234,7 @@ test('모델 호출이 실패한 실행은 채점하지 않고 호출 실패로 
   assert.equal(failed, 1);
   assert.deepEqual(rules.stop, { pass: 2, graded: 2 });
   assert.deepEqual(all, { pass: 2, graded: 2 });
-  assert.match(formatReport(result, null), /호출 실패 1회\. 점수에서 뺐습니다\.\n  offscope-weather #1  HTTP 429/);
+  assert.match(formatReport(result, null, expectedTools([offscope])), /호출 실패 1회\. 점수에서 뺐습니다\.\n  offscope-weather #1  HTTP 429/);
 });
 
 test('모델 호출 실패가 아닌 오류는 삼키지 않는다', async () => {
@@ -232,7 +245,7 @@ test('모델 호출 실패가 아닌 오류는 삼키지 않는다', async () =>
 test('결과 JSON에는 질문, 답 본문, ask_user 질문, 키가 없다', async () => {
   const ask = { id: 'ask-dinner', ask: '행사 끝나고 저녁 먹을 곳 추천해 줘', expect: { tools: ['ask_user'], maxCalls: 3 } };
   const model = scriptedModel({
-    [korean.ask]: [{ calls: [SEARCH] }, { text: '답본문-타닥타닥 솥밥을 추천해요.' }],
+    [korean.ask]: [FIND('식당 찾기'), { calls: [SEARCH] }, { text: '답본문-타닥타닥 솥밥을 추천해요.' }],
     [ask.ask]: [{ calls: [{ name: 'ask_user', args: { question: '되묻는-질문 어떤 음식이 좋아요?', options: ['한식', '회'] } }] }],
   });
   const result = await runBench({ model, cases: [korean, ask], runs: 1 });
@@ -258,7 +271,7 @@ test('bench:compare는 항목별 기준선, 개선 후, 차이와 나빠진 케�
     graded('a', 1), graded('a', 2), graded('a', 3),
     graded('b', 1), graded('b', 2, { ...pass, calls: false }), { kind: 'failed', case: 'b', run: 3, error: 'HTTP 429' },
   ]);
-  const out = formatCompare({ file: 'before.json', result: before }, { file: 'after.json', result: after });
+  const out = formatCompare({ file: 'before.json', result: before }, { file: 'after.json', result: after }, new Map());
   const lines = out.split('\n');
   assert.ok(lines.some((line) => /^인자\s+4\/6\s+67%\s+5\/5\s+100%\s+\+33%p$/.test(line)), out);
   assert.ok(lines.some((line) => /^효율\s+6\/6\s+100%\s+4\/5\s+80%\s+-20%p$/.test(line)), out);
@@ -273,6 +286,7 @@ test('bench:compare는 케이스 목록이나 모델이 다르면 알린다', ()
   const out = formatCompare(
     { file: 'a.json', result: resultOf('m1', [graded('a', 1)]) },
     { file: 'b.json', result: resultOf('m2', [graded('b', 1)]) },
+    new Map(),
   );
   assert.match(out, /케이스 목록이 다릅니다/);
   assert.match(out, /모델이 다릅니다/);
@@ -304,7 +318,7 @@ test('비교 그림은 총점, 항목 막대, 케이스마다 실행 칸, 나아
   const wrong = { ...graded('a', 1, { ...pass, tools: false, args: false }), steps: [model('ask_user', 100), ask, model(null, 200)] };
   const before = resultOf('fake', [wrong, { ...wrong, run: 2 }, graded('b', 1), graded('b', 2)]);
   const after = resultOf('fake', [graded('a', 1), graded('a', 2), graded('b', 1), { kind: 'failed', case: 'b', run: 2, error: 'HTTP 429' }]);
-  const html = compareHtml({ file: 'before.json', result: before }, { file: 'after.json', result: after });
+  const html = compareHtml({ file: 'before.json', result: before }, { file: 'after.json', result: after }, new Map());
 
   assert.match(html, /2\/4 <span class="arrow">→<\/span> 3\/3 <span class="up">\+50%p<\/span>/);
   assert.match(html, /호출 실패 0회 → 1회/);
@@ -323,10 +337,86 @@ test('비교 그림은 결과 파일의 글자를 HTML로 해석하지 않고, �
   const html = compareHtml(
     { file: 'a.json', result: resultOf('<img src=x onerror=alert(1)>', [graded('a', 1)]) },
     { file: 'b.json', result: resultOf('fake', [graded('a', 1)]) },
+    new Map(),
   );
   assert.ok(!html.includes('<img'));
   assert.match(html, /&#60;img src=x onerror=alert\(1\)&#62;/);
   assert.match(html, /두 결과의 모델이 다릅니다/);
+});
+
+// --- 찾은 라운드
+
+// 모델 호출 하나마다 그 호출이 요청한 도구를 실행한 기록을 붙입니다. null은 글로 답한 호출입니다.
+const path = (...names) => names.flatMap((name) => (name ? [modelStep(name), ...name.split(',').map((tool) => toolStep(tool))] : [modelStep()]));
+
+test('찾은 라운드는 기대 도구를 모두 요청한 모델 호출 번호이고, 하나라도 요청하지 않았으면 null이다', () => {
+  assert.equal(foundRound(['ask_user'], path('ask_user')), 1);
+  assert.equal(foundRound(['get_schedule', 'search_places'], path('search_tools', 'get_schedule', 'search_places', null)), 3);
+  assert.equal(foundRound(['get_schedule', 'search_places'], path('search_tools', 'get_schedule,search_places', null)), 2);
+  assert.equal(foundRound(['search_places'], path('search_tools', 'get_place', null)), null);
+});
+
+const roundsBefore = () => resultOf('fake', [
+  { ...graded('a', 1), steps: path('search_places', null) },
+  { ...graded('a', 2), steps: path('search_places', null) },
+  { ...graded('b', 1), steps: path('get_schedule', null) },
+  { ...graded('b', 2), steps: path('get_schedule', null) },
+]);
+const roundsAfter = () => resultOf('fake', [
+  { ...graded('a', 1), steps: path('search_tools', 'search_places', null) },
+  { ...graded('a', 2), steps: path('search_tools', 'search_places', null) },
+  { ...graded('b', 1), steps: path('search_tools', null) },
+  { ...graded('b', 2), steps: path('search_tools', null) },
+]);
+const roundCases = new Map([['a', ['search_places']], ['b', ['get_schedule']]]);
+
+test('리포트는 케이스와 실행마다 찾은 라운드, 분포, 입력 토큰 평균을 보여 준다', () => {
+  const expected = new Map([['a', ['search_places']], ['b', ['get_schedule']], ['c', []]]);
+  const result = resultOf('fake', [
+    { ...graded('a', 1), steps: path('search_tools', 'search_places', null) },
+    { ...graded('a', 2), steps: path('search_places', null) },
+    { kind: 'failed', case: 'a', run: 3, error: 'HTTP 429' },
+    { ...graded('b', 1), steps: path('search_tools', null) },
+    { ...graded('b', 2), steps: path('search_tools', 'search_tools', 'search_tools', 'get_schedule', null) },
+    { ...graded('c', 1), steps: path(null) },
+    { ...graded('gone', 1), steps: path('get_schedule', null) },
+  ]);
+  const out = formatReport(result, null, expected);
+  const section = out.slice(out.indexOf('찾은 라운드'));
+  assert.ok(section.startsWith('찾은 라운드\n'), out);
+  assert.match(section, /^케이스\s+#1\s+#2\s+#3\s+평균$/m);
+  assert.match(section, /^a\s+2\s+1\s+!\s+1\.5$/m);
+  assert.match(section, /^b\s+-\s+4\s+!\s+4\.0$/m);
+  assert.doesNotMatch(section, /^(c|gone)\s/m);
+  assert.ok(section.includes('\n1라운드 1 · 2라운드 1 · 3라운드 0 · 4라운드 이상 1 · 못 찾음 1 · 평균 2.3 (찾은 실행만)\n'), section);
+  assert.ok(section.includes('\n입력 토큰 평균: 모델 호출당 1 · 실행당 3\n'), section);
+});
+
+test('bench:compare는 찾은 라운드 분포, 케이스별 평균 라운드, 입력 토큰을 기준선과 비교한다', () => {
+  const out = formatCompare({ file: 'before.json', result: roundsBefore() }, { file: 'after.json', result: roundsAfter() }, roundCases);
+  const lines = out.split('\n');
+  assert.ok(lines.some((line) => /^찾은 라운드\s+기준선\s+개선 후$/.test(line)), out);
+  assert.ok(lines.some((line) => /^1라운드\s+4회\s+0회$/.test(line)), out);
+  assert.ok(lines.some((line) => /^2라운드\s+0회\s+2회$/.test(line)), out);
+  assert.ok(lines.some((line) => /^4라운드 이상\s+0회\s+0회$/.test(line)), out);
+  assert.ok(lines.some((line) => /^못 찾음\s+0회\s+2회$/.test(line)), out);
+  assert.ok(lines.some((line) => /^평균\s+1\.0\s+2\.0$/.test(line)), out);
+  assert.ok(lines.includes('  a  1.0 → 2.0  나빠짐'), out);
+  assert.ok(lines.includes('  b  1.0 → -  나빠짐'), out);
+  assert.ok(lines.includes('입력 토큰 평균: 모델 호출당 1 → 1 · 실행당 2 → 3'), out);
+
+  const better = formatCompare({ file: 'a.json', result: roundsAfter() }, { file: 'b.json', result: roundsBefore() }, roundCases);
+  assert.ok(better.split('\n').includes('  a  2.0 → 1.0  나아짐'), better);
+});
+
+test('비교 그림은 찾은 라운드 분포 막대와 케이스별 평균 라운드, 입력 토큰을 보여 준다', () => {
+  const html = compareHtml({ file: 'before.json', result: roundsBefore() }, { file: 'after.json', result: roundsAfter() }, roundCases);
+  assert.match(html, /<h2>찾은 라운드<\/h2>/);
+  assert.match(html, /<tr><td>1라운드<\/td><td><span class="track"><span class="fill before" style="width:100%"><\/span><\/span><span class="num">4\/4<\/span><\/td><td><span class="track"><span class="fill after" style="width:0%"><\/span><\/span><span class="num">0\/4<\/span><\/td><\/tr>/);
+  assert.match(html, /<tr><td>평균<\/td><td>1\.0<\/td><td>2\.0<\/td><\/tr>/);
+  assert.match(html, /<tr><td class="id">a<\/td><td>1\.0<\/td><td>2\.0<\/td><td class="down">↓ 나빠짐<\/td><\/tr>/);
+  assert.match(html, /<tr><td>실행당<\/td><td>2<\/td><td>3<\/td><td class="mute">\+1<\/td><\/tr>/);
+  assert.doesNotMatch(html, /<script|https?:/);
 });
 
 test('bench 명령은 키가 없으면 모델 없이 멈춘다', () => {
@@ -343,23 +433,34 @@ const IDEAL = (cases) => Object.fromEntries(cases.map(({ ask, expect }) => {
   if (expect.tools.includes('ask_user')) {
     return [ask, [{ calls: [{ name: 'ask_user', args: { question: '어떤 음식이 좋으세요?', options: ['한식', '회', '일본식라면'] } }] }]];
   }
-  if (expect.tools.includes('get_schedule')) return [ask, [{ calls: [{ name: 'get_schedule', args: {} }] }, { text: '17:00에 끝납니다.' }]];
+  if (expect.tools.includes('get_schedule')) {
+    return [ask, [FIND('행사 일정'), { calls: [{ name: 'get_schedule', args: {} }] }, { text: '17:00에 끝납니다.' }]];
+  }
   const found = runTool('search_places', expect.args).response.places.map(({ name }) => name);
   return [ask, [
+    FIND('식당 찾기'),
     { calls: [{ name: 'get_schedule', args: {} }] },
     { calls: [{ name: 'search_places', args: expect.args }] },
     { text: found.length ? `${found.join(', ')}을 추천해요.` : '일요일 저녁에 여는 곳이 없어요.' },
   ]];
 }));
 
-test('기대대로 답하는 가짜 모델은 케이스 12개 × 3회를 모두 통과한다', async () => {
+// 도구를 찾는 호출이 하나 늘어서, 대본의 모델 호출 수가 케이스의 maxCalls를 넘으면 효율만 틀립니다.
+test('기대대로 답하는 가짜 모델은 효율 말고 모든 규칙을 통과하고, 찾은 라운드는 대본대로 나온다', async () => {
   const cases = shippedCases();
-  const result = await runBench({ model: scriptedModel(IDEAL(cases)), cases });
+  const scripts = IDEAL(cases);
+  const result = await runBench({ model: scriptedModel(scripts), cases });
   const { rules, all, failed } = summarize(result.runs);
+  const report = formatReport(result, null, expectedTools(cases));
+  const withinCalls = 3 * cases.filter(({ ask, expect }) => scripts[ask].length <= expect.maxCalls).length;
   assert.equal(result.runs.length, 36);
-  assert.deepEqual(all, { pass: 36, graded: 36 }, formatReport(result, null));
+  for (const rule of ['tools', 'grounded', 'stop']) assert.deepEqual(rules[rule], { pass: 36, graded: 36 }, rule);
   assert.deepEqual(rules.args, { pass: 15, graded: 15 });
+  assert.deepEqual(rules.calls, { pass: withinCalls, graded: 36 }, report);
+  assert.deepEqual(all, { pass: withinCalls, graded: 36 });
   assert.equal(failed, 0);
+  // 되묻기는 첫 호출, 일정은 찾은 다음 호출, 식당은 일정을 본 다음 호출에서 기대 도구를 모두 요청합니다.
+  assert.ok(report.includes('1라운드 6 · 2라운드 9 · 3라운드 15 · 4라운드 이상 0 · 못 찾음 0 · 평균 2.3 (찾은 실행만)'), report);
 });
 
 test('bench:compare는 npm run bench가 쓴 모양이 아닌 결과 파일을 ResultError로 거절한다', () => {

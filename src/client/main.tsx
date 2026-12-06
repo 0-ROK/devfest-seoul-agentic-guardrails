@@ -45,8 +45,12 @@ function turnOf(turns: Turn[], message: Message): Turn | undefined {
 }
 
 const TOOL_SUMMARIES: Record<string, (count: number) => string> = {
+  search_tools: (count) => `도구 ${count}개 찾음`,
   get_schedule: () => '일정 확인',
   search_places: (count) => `${count}곳 찾음`,
+  find_session: (count) => `세션 ${count}개`,
+  get_place: (count) => `${count}곳`,
+  list_categories: (count) => `종류 ${count}개`,
   ask_user: (count) => `선택지 ${count}개`,
 };
 

@@ -39,7 +39,9 @@ test('시스템 지시, 이력, 도구 선언을 generateContent로 보낸다', 
   assert.deepEqual(body.systemInstruction, { parts: [{ text: SYSTEM_INSTRUCTION }] });
   assert.deepEqual(body.contents, contents);
   assert.deepEqual(body.tools, [{ functionDeclarations: JSON.parse(JSON.stringify(TOOL_DECLARATIONS)) }]);
-  assert.deepEqual(body.tools[0].functionDeclarations.map((tool) => tool.name), ['get_schedule', 'search_places', 'ask_user']);
+  assert.deepEqual(body.tools[0].functionDeclarations.map((tool) => tool.name), [
+    'search_tools', 'get_schedule', 'search_places', 'find_session', 'get_place', 'list_categories', 'ask_user',
+  ]);
   assert.ok(!init.body.includes(KEY));
 });
 
@@ -61,8 +63,8 @@ test('도구를 부른 응답의 content를 thoughtSignature까지 그대로 다
   const first = {
     role: 'model',
     parts: [
-      { text: '일정을 확인해야겠다.', thought: true },
-      { functionCall: { name: 'get_schedule', args: {} }, thoughtSignature: 'CiQBVKhc7xyz/opaque+signature==' },
+      { text: '일정 도구를 찾아야겠다.', thought: true },
+      { functionCall: { name: 'search_tools', args: { query: '행사 일정' } }, thoughtSignature: 'CiQBVKhc7xyz/opaque+signature==' },
     ],
   };
   const bodies = [];
@@ -85,8 +87,8 @@ test('도구를 부른 응답의 content를 thoughtSignature까지 그대로 다
   assert.equal(echoed.parts[1].thoughtSignature, 'CiQBVKhc7xyz/opaque+signature==');
   assert.equal(results.role, 'user');
   assert.deepEqual(results.parts.map((part) => Object.keys(part)), [['functionResponse']]);
-  assert.equal(results.parts[0].functionResponse.name, 'get_schedule');
-  assert.equal(results.parts[0].functionResponse.response.event.end, '17:00');
+  assert.equal(results.parts[0].functionResponse.name, 'search_tools');
+  assert.ok(results.parts[0].functionResponse.response.tools.some(({ name }) => name === 'get_schedule'));
   assert.equal(after.messages.at(-1).text, '17:00에 끝납니다.');
   store.close();
 });
@@ -99,8 +101,8 @@ test('functionCall에 id가 있으면 그 id를 functionResponse에 담아 돌�
       bodies.push(JSON.parse(init.body));
       return bodies.length === 1
         ? ok([
-          { functionCall: { id: 'call-7f3a', name: 'get_schedule', args: {} } },
-          { functionCall: { name: 'search_places', args: { day: 'sun', after: '17:00', category: '한식' } } },
+          { functionCall: { id: 'call-7f3a', name: 'search_tools', args: { query: '행사 일정' } } },
+          { functionCall: { name: 'search_tools', args: { query: '식당 찾기' } } },
         ])
         : ok([{ text: '17:00에 끝나고 근처에 한식집이 있습니다.' }]);
     },
@@ -114,9 +116,9 @@ test('functionCall에 id가 있으면 그 id를 functionResponse에 담아 돌�
   const [first, second] = bodies[1].contents.at(-1).parts.map((part) => part.functionResponse);
   assert.deepEqual(Object.keys(first), ['id', 'name', 'response']);
   assert.equal(first.id, 'call-7f3a');
-  assert.equal(first.name, 'get_schedule');
+  assert.equal(first.name, 'search_tools');
   assert.deepEqual(Object.keys(second), ['name', 'response']);
-  assert.equal(second.name, 'search_places');
+  assert.equal(second.name, 'search_tools');
   store.close();
 });
 

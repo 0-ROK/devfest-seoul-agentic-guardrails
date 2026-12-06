@@ -14,9 +14,12 @@ export type BenchResult = { version: 1; model: string; startedAt: string; runsPe
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
+// 식당 이름을 돌려주는 도구입니다. 답에 나온 식당은 이 도구들의 결과에 있어야 근거가 있습니다.
+const PLACE_TOOLS = ['search_places', 'get_place'];
+
 function searchedPlaces(contents: Content[]): string[] {
   return contents.flatMap(({ parts }) => parts.flatMap(({ functionResponse: reply }) => {
-    if (!isRecord(reply) || reply.name !== 'search_places' || !isRecord(reply.response)) return [];
+    if (!isRecord(reply) || !PLACE_TOOLS.includes(reply.name as string) || !isRecord(reply.response)) return [];
     const { places } = reply.response;
     return Array.isArray(places) ? places.flatMap((place) => (isRecord(place) && typeof place.name === 'string' ? [place.name] : [])) : [];
   }));

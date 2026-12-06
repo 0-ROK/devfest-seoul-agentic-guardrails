@@ -25,6 +25,10 @@ function scriptedModel(script) {
   return { requests, model };
 }
 
+// 숨은 도구는 search_tools로 찾은 다음 모델 호출부터 부를 수 있습니다.
+const FIND_SCHEDULE = { calls: [{ name: 'search_tools', args: { query: '행사 일정' } }] };
+const FIND_PLACES = { calls: [{ name: 'search_tools', args: { query: '식당 찾기' } }] };
+
 const rows = (session) => session.messages.map(({ role, text }) => [role, text]);
 const kinds = (turn) => turn.steps.map((step) => step.kind + (step.name ? ':' + step.name : ''));
 
@@ -40,7 +44,7 @@ test('도구 없이 답하면 stop은 answer이고 모델 호출 하나를 남�
   const after = await sendMessage({ store, model }, session.id, '안녕');
 
   assert.equal(requests.length, 1);
-  assert.deepEqual(requests[0].tools, ['get_schedule', 'search_places', 'ask_user']);
+  assert.deepEqual(requests[0].tools, ['search_tools', 'ask_user']);
   assert.deepEqual(rows(after), [['user', '안녕'], ['model', '안녕하세요, 무엇을 도와드릴까요?']]);
   assert.equal(after.turns.length, 1);
   const [turn] = after.turns;
@@ -66,14 +70,53 @@ test('저장된 이력 전체를 글 파트로 보낸다', async () => {
   store.close();
 });
 
+test('search_tools가 찾은 도구는 다음 모델 호출부터 보이고, 건수는 찾은 도구 수다', async () => {
+  const { store, session } = setup();
+  const { requests, model } = scriptedModel([FIND_PLACES, { text: '어떤 음식이 좋으세요?' }]);
+
+  const after = await sendMessage({ store, model }, session.id, '저녁 먹을 곳 찾아줘');
+
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[0].tools, ['search_tools', 'ask_user']);
+  const reply = requests[1].contents.at(-1).parts[0].functionResponse;
+  assert.equal(reply.name, 'search_tools');
+  const foundNames = reply.response.tools.map(({ name }) => name);
+  assert.ok(foundNames.includes('search_places'), foundNames.join());
+  assert.deepEqual(new Set(requests[1].tools), new Set(['search_tools', 'ask_user', ...foundNames]));
+  const [turn] = after.turns;
+  assert.deepEqual(kinds(turn), ['model:search_tools', 'tool:search_tools', 'model']);
+  assert.equal(turn.steps[1].count, foundNames.length);
+  store.close();
+});
+
+test('찾지 않은 도구를 부르면 같은 응답에서 찾았더라도 실행하지 않고 error로 멈춘다', async () => {
+  const replies = [
+    [{ calls: [{ name: 'get_schedule', args: {} }] }],
+    [{ calls: [{ name: 'search_tools', args: { query: '행사 일정' } }, { name: 'get_schedule', args: {} }] }],
+  ];
+  for (const script of replies) {
+    const { store, session } = setup();
+    const { requests, model } = scriptedModel([...script, { text: '17:00에 끝납니다.' }]);
+
+    const after = await sendMessage({ store, model }, session.id, '이 행사 언제 끝나?');
+
+    assert.equal(requests.length, 1);
+    const [turn] = after.turns;
+    assert.equal(turn.stop, 'error');
+    assert.deepEqual({ ...turn.steps.at(-1), ms: 0 }, { kind: 'tool', name: 'get_schedule', args: {}, ms: 0, ok: false, count: null, error: '찾지 않은 도구입니다' });
+    assert.deepEqual(rows(after).at(-1), ['model', TOOL_ERROR_TEXT]);
+    store.close();
+  }
+});
+
 test('get_schedule을 부른 뒤 답하면 모델, 도구, 모델 순서로 남고 결과를 붙여 다시 부른다', async () => {
   const { store, session } = setup();
-  const { requests, model } = scriptedModel([{ calls: [{ name: 'get_schedule', args: {} }] }, { text: '17:00에 끝납니다.' }]);
+  const { requests, model } = scriptedModel([FIND_SCHEDULE, { calls: [{ name: 'get_schedule', args: {} }] }, { text: '17:00에 끝납니다.' }]);
 
   const after = await sendMessage({ store, model }, session.id, '이 행사 언제 끝나?');
 
-  assert.equal(requests.length, 2);
-  const [, modelTurn, toolResults] = requests[1].contents;
+  assert.equal(requests.length, 3);
+  const [, , , modelTurn, toolResults] = requests[2].contents;
   assert.deepEqual(modelTurn, { role: 'model', parts: [{ functionCall: { name: 'get_schedule', args: {} } }] });
   assert.equal(toolResults.role, 'user');
   assert.equal(toolResults.parts.length, 1);
@@ -82,8 +125,8 @@ test('get_schedule을 부른 뒤 답하면 모델, 도구, 모델 순서로 남�
 
   const [turn] = after.turns;
   assert.equal(turn.stop, 'answer');
-  assert.deepEqual(kinds(turn), ['model:get_schedule', 'tool:get_schedule', 'model']);
-  assert.deepEqual({ ...turn.steps[1], ms: 0 }, { kind: 'tool', name: 'get_schedule', args: {}, ms: 0, ok: true, count: PROGRAM_COUNT, error: null });
+  assert.deepEqual(kinds(turn), ['model:search_tools', 'tool:search_tools', 'model:get_schedule', 'tool:get_schedule', 'model']);
+  assert.deepEqual({ ...turn.steps[3], ms: 0 }, { kind: 'tool', name: 'get_schedule', args: {}, ms: 0, ok: true, count: PROGRAM_COUNT, error: null });
   assert.deepEqual(rows(after).at(-1), ['model', '17:00에 끝납니다.']);
   store.close();
 });
@@ -120,31 +163,31 @@ test('ask_user가 실패해도 기록에는 질문 없이 선택지만 남는다
 
 test('도구가 실패하면 정해진 문구로 멈추고 모델을 다시 부르지 않는다', async () => {
   const cases = [
-    [{ name: 'search_places', args: { day: 'someday', category: '한식' } }, 'search_places'],
-    [{ name: 'book_table', args: {} }, 'book_table'],
+    [[FIND_PLACES], { name: 'search_places', args: { day: 'someday', category: '한식' } }, 'search_places'],
+    [[], { name: 'book_table', args: {} }, 'book_table'],
   ];
-  for (const [call, name] of cases) {
+  for (const [before, call, name] of cases) {
     const { store, session } = setup();
-    const { requests, model } = scriptedModel([{ calls: [call] }, { text: '장모님밥상에 가 보세요.' }]);
+    const { requests, model } = scriptedModel([...before, { calls: [call] }, { text: '장모님밥상에 가 보세요.' }]);
 
     const after = await sendMessage({ store, model }, session.id, '저녁 먹을 곳 찾아줘');
 
-    assert.equal(requests.length, 1, name);
+    assert.equal(requests.length, before.length + 1, name);
     assert.deepEqual(rows(after).at(-1), ['model', TOOL_ERROR_TEXT]);
     for (const place of PLACE_NAMES) assert.ok(!TOOL_ERROR_TEXT.includes(place));
     const [turn] = after.turns;
     assert.equal(turn.stop, 'error');
-    assert.deepEqual(kinds(turn), ['model:' + name, 'tool:' + name]);
-    assert.equal(turn.steps[1].ok, false);
-    assert.equal(turn.steps[1].count, null);
-    assert.ok(turn.steps[1].error);
+    assert.deepEqual(kinds(turn).slice(-2), ['model:' + name, 'tool:' + name]);
+    assert.equal(turn.steps.at(-1).ok, false);
+    assert.equal(turn.steps.at(-1).count, null);
+    assert.ok(turn.steps.at(-1).error);
     store.close();
   }
 });
 
 test('다섯 번째 모델 호출도 도구를 요청하면 도구를 실행하지 않고 limit으로 멈춘다', async () => {
   const { store, session } = setup();
-  const { requests, model } = scriptedModel([{ calls: [{ name: 'get_schedule', args: {} }] }]);
+  const { requests, model } = scriptedModel([FIND_SCHEDULE, { calls: [{ name: 'get_schedule', args: {} }] }]);
 
   const after = await sendMessage({ store, model }, session.id, '계속 일정만 확인해 줘');
 
@@ -160,7 +203,7 @@ test('다섯 번째 모델 호출도 도구를 요청하면 도구를 실행하�
 
 test('모델이 실패하면 질문과 stop이 error인 턴만 남기고 오류를 다시 던진다', async () => {
   const { store, session } = setup();
-  const { model } = scriptedModel([{ calls: [{ name: 'get_schedule', args: {} }] }, new ModelUnavailableError('HTTP 503')]);
+  const { model } = scriptedModel([FIND_SCHEDULE, new ModelUnavailableError('HTTP 503')]);
 
   await assert.rejects(sendMessage({ store, model }, session.id, '행사장 어디야?'), ModelUnavailableError);
 
@@ -168,7 +211,7 @@ test('모델이 실패하면 질문과 stop이 error인 턴만 남기고 오류�
   assert.deepEqual(rows(after), [['user', '행사장 어디야?']]);
   const [turn] = after.turns;
   assert.equal(turn.stop, 'error');
-  assert.deepEqual(kinds(turn), ['model:get_schedule', 'tool:get_schedule', 'model']);
+  assert.deepEqual(kinds(turn), ['model:search_tools', 'tool:search_tools', 'model']);
   assert.deepEqual({ ...turn.steps[2], ms: 0 }, { kind: 'model', name: null, ms: 0, ok: false, tokensIn: null, tokensOut: null, error: 'HTTP 503' });
   store.close();
 });

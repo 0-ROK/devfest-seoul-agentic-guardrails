@@ -1,0 +1,8 @@
+{
+  "id": "food-kinds",
+  "ask": "행사장 근처에 어떤 음식 종류가 있어?",
+  "expect": {
+    "tools": ["list_categories"],
+    "maxCalls": 3
+  }
+}
