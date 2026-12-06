@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { sendMessage } from '../dist/server/chat.js';
 import { createGeminiModel } from '../dist/server/gemini.js';
 import { SYSTEM_INSTRUCTION } from '../dist/server/prompt.js';
+import { createSqliteStore } from '../dist/server/store/sqlite.js';
+import { TOOL_DECLARATIONS } from '../dist/server/tools.js';
 
 const KEY = 'test-key-not-real';
-// 도구는 아직 없습니다. 모델 경계가 받은 선언을 그대로 보내는지만 확인합니다.
-const DECLARATIONS = [{ name: 'ping', description: '테스트용 도구', parameters: { type: 'object', properties: {} } }];
 const ok = (parts, { finishReason = 'STOP', usageMetadata } = {}) =>
   new Response(JSON.stringify({ candidates: [{ finishReason, content: { role: 'model', parts } }], usageMetadata }), { status: 200 });
 const question = (text) => [{ role: 'user', parts: [{ text }] }];
 
-test('시스템 지시, 이력, 받은 도구 선언을 generateContent로 보낸다', async () => {
+test('시스템 지시, 이력, 도구 선언을 generateContent로 보낸다', async () => {
   const requests = [];
   const model = createGeminiModel({
     apiKey: KEY,
@@ -20,7 +21,7 @@ test('시스템 지시, 이력, 받은 도구 선언을 generateContent로 보�
     },
   });
   const contents = [...question('안녕'), { role: 'model', parts: [{ text: '안녕하세요' }] }, ...question('언제 끝나?')];
-  const reply = await model.generate(contents, DECLARATIONS);
+  const reply = await model.generate(contents, TOOL_DECLARATIONS);
 
   assert.deepEqual(reply, {
     content: { role: 'model', parts: [{ text: '17시에 끝납니다.' }] },
@@ -37,7 +38,8 @@ test('시스템 지시, 이력, 받은 도구 선언을 generateContent로 보�
   const body = JSON.parse(init.body);
   assert.deepEqual(body.systemInstruction, { parts: [{ text: SYSTEM_INSTRUCTION }] });
   assert.deepEqual(body.contents, contents);
-  assert.deepEqual(body.tools, [{ functionDeclarations: DECLARATIONS }]);
+  assert.deepEqual(body.tools, [{ functionDeclarations: JSON.parse(JSON.stringify(TOOL_DECLARATIONS)) }]);
+  assert.deepEqual(body.tools[0].functionDeclarations.map((tool) => tool.name), ['get_schedule', 'search_places', 'ask_user']);
   assert.ok(!init.body.includes(KEY));
 });
 
@@ -47,12 +49,75 @@ test('functionCall 파트를 순서대로 읽고, 토큰 정보가 없으면 nul
     { functionCall: { name: 'search_places', args: { day: 'sun' } } },
   ];
   const model = createGeminiModel({ apiKey: KEY, fetchImpl: async () => ok(parts) });
-  const reply = await model.generate(question('질문'), DECLARATIONS);
+  const reply = await model.generate(question('질문'), TOOL_DECLARATIONS);
   assert.deepEqual(reply.calls, [{ id: null, name: 'get_schedule', args: {} }, { id: null, name: 'search_places', args: { day: 'sun' } }]);
   assert.equal(reply.text, '');
   assert.deepEqual(reply.content, { role: 'model', parts });
   assert.equal(reply.tokensIn, null);
   assert.equal(reply.tokensOut, null);
+});
+
+test('도구를 부른 응답의 content를 thoughtSignature까지 그대로 다음 요청에 넣는다', async () => {
+  const first = {
+    role: 'model',
+    parts: [
+      { text: '일정을 확인해야겠다.', thought: true },
+      { functionCall: { name: 'get_schedule', args: {} }, thoughtSignature: 'CiQBVKhc7xyz/opaque+signature==' },
+    ],
+  };
+  const bodies = [];
+  const model = createGeminiModel({
+    apiKey: KEY,
+    fetchImpl: async (url, init) => {
+      bodies.push(JSON.parse(init.body));
+      return bodies.length === 1 ? ok(first.parts) : ok([{ text: '17:00에 끝납니다.' }]);
+    },
+  });
+  const store = createSqliteStore(':memory:');
+  const session = store.createSession();
+
+  const after = await sendMessage({ store, model }, session.id, '이 행사 언제 끝나?');
+
+  assert.equal(bodies.length, 2);
+  const [asked, echoed, results] = bodies[1].contents;
+  assert.deepEqual(asked, { role: 'user', parts: [{ text: '이 행사 언제 끝나?' }] });
+  assert.deepEqual(echoed, first);
+  assert.equal(echoed.parts[1].thoughtSignature, 'CiQBVKhc7xyz/opaque+signature==');
+  assert.equal(results.role, 'user');
+  assert.deepEqual(results.parts.map((part) => Object.keys(part)), [['functionResponse']]);
+  assert.equal(results.parts[0].functionResponse.name, 'get_schedule');
+  assert.equal(results.parts[0].functionResponse.response.event.end, '17:00');
+  assert.equal(after.messages.at(-1).text, '17:00에 끝납니다.');
+  store.close();
+});
+
+test('functionCall에 id가 있으면 그 id를 functionResponse에 담아 돌려보내고, 없으면 id를 넣지 않는다', async () => {
+  const bodies = [];
+  const model = createGeminiModel({
+    apiKey: KEY,
+    fetchImpl: async (url, init) => {
+      bodies.push(JSON.parse(init.body));
+      return bodies.length === 1
+        ? ok([
+          { functionCall: { id: 'call-7f3a', name: 'get_schedule', args: {} } },
+          { functionCall: { name: 'search_places', args: { day: 'sun', after: '17:00', category: '한식' } } },
+        ])
+        : ok([{ text: '17:00에 끝나고 근처에 한식집이 있습니다.' }]);
+    },
+  });
+  const store = createSqliteStore(':memory:');
+  const session = store.createSession();
+
+  await sendMessage({ store, model }, session.id, '끝나고 한식 먹을 곳 찾아줘');
+
+  assert.equal(bodies.length, 2);
+  const [first, second] = bodies[1].contents.at(-1).parts.map((part) => part.functionResponse);
+  assert.deepEqual(Object.keys(first), ['id', 'name', 'response']);
+  assert.equal(first.id, 'call-7f3a');
+  assert.equal(first.name, 'get_schedule');
+  assert.deepEqual(Object.keys(second), ['name', 'response']);
+  assert.equal(second.name, 'search_places');
+  store.close();
 });
 
 test('생각 파트는 답에서 뺀다', async () => {
@@ -77,7 +142,7 @@ test('실패하면 MODEL_UNAVAILABLE을 던지고, 원인은 detail에 키 없�
   ];
   for (const [fetchImpl, detail] of cases) {
     const model = createGeminiModel({ apiKey: KEY, fetchImpl });
-    await assert.rejects(model.generate(question('질문'), []), (err) => {
+    await assert.rejects(model.generate(question('질문'), TOOL_DECLARATIONS), (err) => {
       assert.equal(err.message, 'MODEL_UNAVAILABLE');
       assert.equal(err.detail, detail);
       assert.ok(!err.detail.includes(KEY));

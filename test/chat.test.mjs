@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { sendMessage } from '../dist/server/chat.js';
+import { LIMIT_TEXT, TOOL_ERROR_TEXT, sendMessage } from '../dist/server/chat.js';
 import { ModelUnavailableError } from '../dist/server/domain.js';
 import { createSqliteStore } from '../dist/server/store/sqlite.js';
+
+const PLACE_NAMES = JSON.parse(readFileSync(new URL('../fixtures/places-yeoksam.json', import.meta.url), 'utf8')).places.map((place) => place.name);
+const PROGRAM_COUNT = JSON.parse(readFileSync(new URL('../fixtures/schedule.json', import.meta.url), 'utf8')).program.length;
 
 // 대본대로 답하는 가짜 모델. 대본의 항목은 { calls, text } 또는 던질 오류입니다.
 function scriptedModel(script) {
@@ -29,13 +33,14 @@ function setup() {
   return { store, session: store.createSession() };
 }
 
-test('한 턴에 모델을 한 번 부르고 stop은 answer이며 모델 호출 하나를 남긴다', async () => {
+test('도구 없이 답하면 stop은 answer이고 모델 호출 하나를 남긴다', async () => {
   const { store, session } = setup();
   const { requests, model } = scriptedModel([{ text: '안녕하세요, 무엇을 도와드릴까요?' }]);
 
   const after = await sendMessage({ store, model }, session.id, '안녕');
 
   assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].tools, ['get_schedule', 'search_places', 'ask_user']);
   assert.deepEqual(rows(after), [['user', '안녕'], ['model', '안녕하세요, 무엇을 도와드릴까요?']]);
   assert.equal(after.turns.length, 1);
   const [turn] = after.turns;
@@ -61,9 +66,101 @@ test('저장된 이력 전체를 글 파트로 보낸다', async () => {
   store.close();
 });
 
+test('get_schedule을 부른 뒤 답하면 모델, 도구, 모델 순서로 남고 결과를 붙여 다시 부른다', async () => {
+  const { store, session } = setup();
+  const { requests, model } = scriptedModel([{ calls: [{ name: 'get_schedule', args: {} }] }, { text: '17:00에 끝납니다.' }]);
+
+  const after = await sendMessage({ store, model }, session.id, '이 행사 언제 끝나?');
+
+  assert.equal(requests.length, 2);
+  const [, modelTurn, toolResults] = requests[1].contents;
+  assert.deepEqual(modelTurn, { role: 'model', parts: [{ functionCall: { name: 'get_schedule', args: {} } }] });
+  assert.equal(toolResults.role, 'user');
+  assert.equal(toolResults.parts.length, 1);
+  assert.equal(toolResults.parts[0].functionResponse.name, 'get_schedule');
+  assert.equal(toolResults.parts[0].functionResponse.response.event.end, '17:00');
+
+  const [turn] = after.turns;
+  assert.equal(turn.stop, 'answer');
+  assert.deepEqual(kinds(turn), ['model:get_schedule', 'tool:get_schedule', 'model']);
+  assert.deepEqual({ ...turn.steps[1], ms: 0 }, { kind: 'tool', name: 'get_schedule', args: {}, ms: 0, ok: true, count: PROGRAM_COUNT, error: null });
+  assert.deepEqual(rows(after).at(-1), ['model', '17:00에 끝납니다.']);
+  store.close();
+});
+
+test('ask_user를 부르면 질문을 답으로 저장하고 기록에는 선택지만 남긴 채 멈춘다', async () => {
+  const { store, session } = setup();
+  const ask = { name: 'ask_user', args: { question: '어떤 음식이 좋으세요?', options: ['한식', '일식', '중식', '상관없음'] } };
+  const { requests, model } = scriptedModel([{ calls: [ask, { name: 'get_schedule', args: {} }] }, { text: '부르면 안 되는 답' }]);
+
+  const after = await sendMessage({ store, model }, session.id, '끝나고 저녁 먹을 곳 찾아줘');
+
+  assert.equal(requests.length, 1);
+  assert.deepEqual(rows(after), [['user', '끝나고 저녁 먹을 곳 찾아줘'], ['model', '어떤 음식이 좋으세요?']]);
+  const [turn] = after.turns;
+  assert.equal(turn.stop, 'ask_user');
+  assert.deepEqual(kinds(turn), ['model:ask_user,get_schedule', 'tool:ask_user']);
+  assert.deepEqual(turn.steps[1].args, { options: ['한식', '일식', '중식', '상관없음'] });
+  assert.equal(turn.steps[1].count, 4);
+  store.close();
+});
+
+test('ask_user가 실패해도 기록에는 질문 없이 선택지만 남는다', async () => {
+  const { store, session } = setup();
+  const { model } = scriptedModel([{ calls: [{ name: 'ask_user', args: { question: '어떤 음식이 좋으세요?', options: ['한식'] } }] }]);
+
+  const after = await sendMessage({ store, model }, session.id, '저녁 먹을 곳 찾아줘');
+
+  const [turn] = after.turns;
+  assert.equal(turn.stop, 'error');
+  assert.equal(turn.steps[1].ok, false);
+  assert.deepEqual(turn.steps[1].args, { options: ['한식'] });
+  store.close();
+});
+
+test('도구가 실패하면 정해진 문구로 멈추고 모델을 다시 부르지 않는다', async () => {
+  const cases = [
+    [{ name: 'search_places', args: { day: 'someday', category: '한식' } }, 'search_places'],
+    [{ name: 'book_table', args: {} }, 'book_table'],
+  ];
+  for (const [call, name] of cases) {
+    const { store, session } = setup();
+    const { requests, model } = scriptedModel([{ calls: [call] }, { text: '장모님밥상에 가 보세요.' }]);
+
+    const after = await sendMessage({ store, model }, session.id, '저녁 먹을 곳 찾아줘');
+
+    assert.equal(requests.length, 1, name);
+    assert.deepEqual(rows(after).at(-1), ['model', TOOL_ERROR_TEXT]);
+    for (const place of PLACE_NAMES) assert.ok(!TOOL_ERROR_TEXT.includes(place));
+    const [turn] = after.turns;
+    assert.equal(turn.stop, 'error');
+    assert.deepEqual(kinds(turn), ['model:' + name, 'tool:' + name]);
+    assert.equal(turn.steps[1].ok, false);
+    assert.equal(turn.steps[1].count, null);
+    assert.ok(turn.steps[1].error);
+    store.close();
+  }
+});
+
+test('다섯 번째 모델 호출도 도구를 요청하면 도구를 실행하지 않고 limit으로 멈춘다', async () => {
+  const { store, session } = setup();
+  const { requests, model } = scriptedModel([{ calls: [{ name: 'get_schedule', args: {} }] }]);
+
+  const after = await sendMessage({ store, model }, session.id, '계속 일정만 확인해 줘');
+
+  assert.equal(requests.length, 5);
+  const [turn] = after.turns;
+  assert.equal(turn.stop, 'limit');
+  assert.equal(turn.steps.filter((step) => step.kind === 'model').length, 5);
+  assert.equal(turn.steps.filter((step) => step.kind === 'tool').length, 4);
+  assert.equal(turn.steps.at(-1).kind, 'model');
+  assert.deepEqual(rows(after).at(-1), ['model', LIMIT_TEXT]);
+  store.close();
+});
+
 test('모델이 실패하면 질문과 stop이 error인 턴만 남기고 오류를 다시 던진다', async () => {
   const { store, session } = setup();
-  const { model } = scriptedModel([new ModelUnavailableError('HTTP 503')]);
+  const { model } = scriptedModel([{ calls: [{ name: 'get_schedule', args: {} }] }, new ModelUnavailableError('HTTP 503')]);
 
   await assert.rejects(sendMessage({ store, model }, session.id, '행사장 어디야?'), ModelUnavailableError);
 
@@ -71,8 +168,8 @@ test('모델이 실패하면 질문과 stop이 error인 턴만 남기고 오류�
   assert.deepEqual(rows(after), [['user', '행사장 어디야?']]);
   const [turn] = after.turns;
   assert.equal(turn.stop, 'error');
-  assert.deepEqual(kinds(turn), ['model']);
-  assert.deepEqual({ ...turn.steps[0], ms: 0 }, { kind: 'model', name: null, ms: 0, ok: false, tokensIn: null, tokensOut: null, error: 'HTTP 503' });
+  assert.deepEqual(kinds(turn), ['model:get_schedule', 'tool:get_schedule', 'model']);
+  assert.deepEqual({ ...turn.steps[2], ms: 0 }, { kind: 'model', name: null, ms: 0, ok: false, tokensIn: null, tokensOut: null, error: 'HTTP 503' });
   store.close();
 });
 

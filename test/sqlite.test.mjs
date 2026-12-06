@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -120,34 +120,44 @@ test('턴은 한 트랜잭션으로 저장한다. 호출 하나가 잘못되면 
   store.close();
 });
 
-test('실행 기록에는 질문과 답 본문, 키가 남지 않는다', async () => {
+test('실행 기록에는 질문과 답 본문, ask_user 질문, 도구 결과 본문, 키가 남지 않는다', async () => {
   const KEY = 'test-key-not-real-9c41';
   const QUESTION = '끝나고 저녁 먹을 곳 찾아줘. 비밀 메모 7f3a';
-  const ANSWER = '어디가 좋을지는 아직 모르겠어요.';
+  const ASKED = `${QUESTION} 하셨는데 어떤 음식이 좋으세요?`;
+  const OPTIONS = ['한식', '일식'];
+  const ANSWER = '타닥타닥 솥밥 강남 역삼역점을 추천합니다.';
+  const replies = [
+    { functionCall: { name: 'ask_user', args: { question: ASKED, options: OPTIONS } }, thoughtSignature: 'c2ln' },
+    { functionCall: { name: 'search_places', args: { day: 'sun', after: '17:00', category: '한식' } }, thoughtSignature: 'c2ln' },
+    { text: ANSWER },
+  ];
+  let calls = 0;
   const model = createGeminiModel({
     apiKey: KEY,
-    fetchImpl: async () => new Response(JSON.stringify({
-      candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ text: ANSWER }] } }],
-      usageMetadata: { promptTokenCount: 812, candidatesTokenCount: 9 },
-    })),
+    fetchImpl: async () => new Response(JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [replies[calls++]] } }] })),
   });
+  const places = JSON.parse(readFileSync(new URL('../fixtures/places-yeoksam.json', import.meta.url), 'utf8')).places;
 
   await withDir(async (path) => {
     const store = createSqliteStore(path);
     const session = store.createSession();
-    const after = await sendMessage({ store, model }, session.id, QUESTION);
-    assert.equal(after.messages.at(-1).text, ANSWER);
-    assert.deepEqual(after.turns.map((turn) => turn.stop), ['answer']);
-    assert.equal(after.turns[0].steps[0].tokensIn, 812);
+    const asked = await sendMessage({ store, model }, session.id, QUESTION);
+    assert.equal(asked.messages.at(-1).text, ASKED);
+    const after = await sendMessage({ store, model }, session.id, OPTIONS[0]);
+    assert.deepEqual(after.turns.map((turn) => turn.stop), ['ask_user', 'answer']);
+    assert.equal(after.turns[1].steps[1].count, 3);
     store.close();
 
     const db = new DatabaseSync(path);
     const rows = [...db.prepare('SELECT * FROM turns').all(), ...db.prepare('SELECT * FROM steps').all()];
+    const askArgs = db.prepare("SELECT args FROM steps WHERE kind = 'tool' AND name = 'ask_user'").get().args;
     db.close();
     const logged = rows.flatMap((row) => Object.values(row)).join('\n');
-    assert.ok(logged.includes('answer'));
-    assert.ok(logged.includes('812'));
-    for (const secret of [QUESTION, '비밀 메모', ANSWER, KEY]) assert.ok(!logged.includes(secret), secret);
+    assert.ok(logged.includes('search_places'));
+    assert.deepEqual(JSON.parse(askArgs), { options: OPTIONS });
+    for (const secret of [QUESTION, '비밀 메모', ASKED, '하셨는데', ANSWER, KEY, ...places.map((place) => place.name), ...places.map((place) => place.address)]) {
+      assert.ok(!logged.includes(secret), secret);
+    }
   });
 });
 

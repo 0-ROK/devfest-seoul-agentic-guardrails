@@ -119,3 +119,22 @@ test('모델이 응답하지 않으면 502와 안내 문구를 돌려주고, 질
     ]);
   }, { model });
 });
+
+test('공백이 붙은 ask_user 선택지를 골라 보내도 기록된 선택지와 저장된 답이 같다', async () => {
+  const askUser = { id: null, name: 'ask_user', args: { question: '어떤 음식이 좋으세요?', options: [' 한식 ', '일식\n'] } };
+  let calls = 0;
+  const model = {
+    name: 'fake',
+    generate: async () => (calls++ === 0
+      ? { content: { role: 'model', parts: [{ functionCall: askUser }] }, calls: [askUser], text: '', tokensIn: 50, tokensOut: 5 }
+      : answer('좋아요')),
+  };
+  await withApp(async (base) => {
+    const { id } = await newSession(base);
+    const first = (await (await ask(base, id, '저녁 먹을 곳 찾아줘')).json()).session;
+    const { options } = first.turns[0].steps.at(-1).args;
+    assert.deepEqual(options, ['한식', '일식']);
+    const second = (await (await ask(base, id, options[0])).json()).session;
+    assert.equal(second.messages.at(-2).text, options[0]);
+  }, { model });
+});
