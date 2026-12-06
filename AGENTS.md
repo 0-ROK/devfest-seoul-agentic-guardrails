@@ -19,7 +19,7 @@
 | 파일 | 하는 일 |
 |---|---|
 | `src/server.ts` | HTTP 라우트, 오류 응답, 서버 시작 |
-| `src/chat.ts` | 한 턴의 흐름 (질문 저장, 모델 1회, 답 저장) |
+| `src/chat.ts` | 한 턴의 흐름 (질문 저장, 이력 읽기, 모델 1회, 답 저장) |
 | `src/prompt.ts` | 시스템 지시 |
 | `src/gemini.ts` | Gemini `generateContent` 호출 |
 | `src/domain.ts` | 공용 타입과 `ChatModel`, `ChatStore` 경계 |

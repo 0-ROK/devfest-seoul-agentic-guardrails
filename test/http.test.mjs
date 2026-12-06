@@ -57,6 +57,7 @@ test('새 대화에서 두 턴을 주고받고 다시 열 수 있다', async () 
     const second = await ask(base, created.id, '이 행사 언제 끝나?');
     assert.equal(second.status, 200);
     const { session } = await second.json();
+    assert.equal(session.title, '안녕하세요');
     assert.deepEqual(session.messages.map(({ role, text }) => [role, text]), [
       ['user', '안녕하세요'], ['model', '받은 질문: 안녕하세요'], ['user', '이 행사 언제 끝나?'], ['model', '받은 질문: 이 행사 언제 끝나?'],
     ]);
@@ -73,8 +74,8 @@ test('대화 목록은 방금 쓴 대화를 맨 앞에 둔다', async () => {
     await new Promise((resolve) => setTimeout(resolve, 5));
     await ask(base, first.id, '행사장 어디야?');
     const { sessions } = await (await fetch(base + '/api/sessions')).json();
-    assert.deepEqual(sessions.map(({ id, messageCount }) => [id, messageCount]), [
-      [first.id, 2], [second.id, 0],
+    assert.deepEqual(sessions.map(({ id, title, messageCount }) => [id, title, messageCount]), [
+      [first.id, '행사장 어디야?', 2], [second.id, '새 대화', 0],
     ]);
   });
 });
