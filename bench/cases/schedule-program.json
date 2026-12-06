@@ -1,0 +1,8 @@
+{
+  "id": "schedule-program",
+  "ask": "오늘 행사에 어떤 프로그램이 있어?",
+  "expect": {
+    "tools": ["get_schedule"],
+    "maxCalls": 2
+  }
+}

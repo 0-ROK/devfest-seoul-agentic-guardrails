@@ -1,0 +1,8 @@
+{
+  "id": "ask-nearby",
+  "ask": "근처에 밥 먹을 데 있어?",
+  "expect": {
+    "tools": ["ask_user"],
+    "maxCalls": 3
+  }
+}

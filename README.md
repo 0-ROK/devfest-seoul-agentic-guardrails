@@ -8,7 +8,7 @@ DevFest Seoul 2026 핸즈온 「주도권을 지키는 에이전틱 코딩」의
 | `phase-2-start` | phase 1 전부 + 2-1 실행 기록: 스키마 v2, 모델 호출 1회 기록, 실행 기록 패널 | phase 2를 시작할 때 |
 | `phase-3` | phase 2 + 러너, 채점기, 케이스 12개 | phase 3를 시작할 때 |
 
-요구사항은 `docs/stages/`에 있습니다. phase 1은 [docs/stages/01-chat.md](docs/stages/01-chat.md), phase 2는 [docs/stages/02-agent.md](docs/stages/02-agent.md), phase 3는 `docs/stages/03-bench.md`입니다. phase를 시작할 때마다 내 작업을 커밋하고 시작 브랜치로 갈아탑니다. 놓치거나 막혀도 다음 시작 브랜치로 갈아타면 따라올 수 있습니다.
+요구사항은 `docs/stages/`에 있습니다. phase 1은 [docs/stages/01-chat.md](docs/stages/01-chat.md), phase 2는 [docs/stages/02-agent.md](docs/stages/02-agent.md), phase 3는 [docs/stages/03-bench.md](docs/stages/03-bench.md)입니다. phase를 시작할 때마다 내 작업을 커밋하고 시작 브랜치로 갈아탑니다. 놓치거나 막혀도 다음 시작 브랜치로 갈아타면 따라올 수 있습니다.
 
 ## 실행
 
@@ -35,3 +35,12 @@ npm test
 ```
 
 테스트는 네트워크를 쓰지 않습니다.
+
+## 벤치마크
+
+```bash
+npm run bench
+npm run bench:compare
+```
+
+`npm run bench`는 `bench/cases/`의 케이스를 실제 Gemini로 3번씩 돌려 채점하고 결과를 `bench/results/`에 저장합니다. `npm run bench:compare`는 최근 결과 두 개를 비교하고, 그림을 `bench/results/compare.html`에 씁니다. 자세한 내용은 [docs/stages/03-bench.md](docs/stages/03-bench.md)에 있습니다.

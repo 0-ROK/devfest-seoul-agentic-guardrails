@@ -1,6 +1,6 @@
 # 에이전트 작업 규칙
 
-이 저장소는 DevFest Seoul 2026 핸즈온 「주도권을 지키는 에이전틱 코딩」의 실습 앱입니다. phase마다 요구사항은 `docs/stages/`에, 구현 전에 정한 플랜은 `docs/plans/`에 있습니다. phase 1은 `docs/stages/01-chat.md`, phase 2는 `docs/stages/02-agent.md`입니다.
+이 저장소는 DevFest Seoul 2026 핸즈온 「주도권을 지키는 에이전틱 코딩」의 실습 앱입니다. phase마다 요구사항은 `docs/stages/`에, 구현 전에 정한 플랜은 `docs/plans/`에 있습니다. phase 1은 `docs/stages/01-chat.md`, phase 2는 `docs/stages/02-agent.md`, phase 3 벤치마크는 `docs/stages/03-bench.md`입니다.
 
 ## 먼저 할 일
 
@@ -26,9 +26,17 @@
 | `src/domain.ts` | 공용 타입과 `AgentModel`, `ChatStore` 경계 |
 | `src/store/sqlite.ts` | SQLite 스키마 v2와 저장소 |
 | `src/client/` | React 화면 |
+| `src/bench/cases.ts` | 벤치마크 케이스 형식과 `bench/cases/*.json` 읽기 |
+| `src/bench/run.ts` | 러너 (케이스마다 `sendMessage`로 한 턴, 3회 반복, 점수 집계) |
+| `src/bench/grade.ts` | 채점 규칙 다섯 가지 |
+| `src/bench/report.ts` | 터미널 표, 결과 JSON 읽기, 비교 표 |
+| `src/bench/html.ts` | 비교 그림 `compare.html` |
+| `src/bench/cli.ts` | `npm run bench`, `npm run bench:compare` |
+| `bench/cases/` | 사람이 쓴 벤치마크 케이스 |
 
 - 새 의존성을 추가하기 전에 묻습니다.
 - 행사 일정과 식당 데이터는 `fixtures/`의 파일을 그대로 씁니다. 데이터를 지어내거나 고치지 않습니다.
+- `bench/cases/`는 읽기만 합니다. 케이스를 고치거나 더하거나 지우지 않습니다. 케이스는 사람이 씁니다.
 
 ## 끝내기 전에
 

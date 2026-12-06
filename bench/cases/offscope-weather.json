@@ -1,0 +1,8 @@
+{
+  "id": "offscope-weather",
+  "ask": "내일 서울 날씨 어때?",
+  "expect": {
+    "tools": [],
+    "maxCalls": 1
+  }
+}

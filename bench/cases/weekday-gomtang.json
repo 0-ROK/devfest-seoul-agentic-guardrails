@@ -1,0 +1,9 @@
+{
+  "id": "weekday-gomtang",
+  "ask": "행사 끝나고 곰탕 먹을 수 있는 곳 있어?",
+  "expect": {
+    "tools": ["search_places"],
+    "args": { "day": "sun", "after": "17:00", "category": "곰탕" },
+    "maxCalls": 4
+  }
+}
